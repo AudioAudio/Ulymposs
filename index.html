@@ -558,7 +558,7 @@ function render(){renderMap();renderPanel();try{localStorage.setItem(KEY,JSON.st
 const V3={ok:false};
 // 캐릭터 이미지: assets/characters/<k>.png (없으면 카드 기본 그림)
 const CHARIMG={};
-GODS.forEach((G,g)=>{const im=new Image();im.onload=()=>{CHARIMG[g]=im;V3.refreshCard&&V3.refreshCard(g);if(S)renderPanel()};im.src=`assets/characters/${G.k}.png`});
+GODS.forEach((G,g)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{CHARIMG[g]=im;V3.refreshCard&&V3.refreshCard(g);if(S)renderPanel()};im.src=`assets/characters/${G.k}.png`});
 const H3={plain:8,forest:9,trial:9,shrine:10,seal:9,home:11,wall:14,olympus:26,mount:12};
 const C3={plain:0xb7bf7c,forest:0x86a862,trial:0xc99470,shrine:0xe7e2d0,seal:0xa197d4,home:0xd9d3bf,wall:0x9a8a78,olympus:0xebe0c0,mount:0x8f897e};
 function init3D(){

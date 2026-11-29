@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>올림포스 쟁탈전</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 보드게임 테이블 위 규칙이 또렷한 전략 도구
+   IDEA: 크로노스가 잠든 올림포스를 13신의 거처가 둘러싼 헥스 판
+   PICTURE: 헥스 맵 자체 — 지형, 영웅 말, 하수인, 중앙의 크로노스
+   COLOUR and TYPE: 올리브 대지 + 대리석 + 티탄의 검붉은색 / Gowun Batang 제목, Noto Sans KR 본문
+   LAYOUT: 왼쪽 맵, 오른쪽 영웅 패널과 판정 기록, 좁은 화면은 세로로 */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef0ea,#12171a);--panel:light-dark(#fff,#1a2126);--ink:light-dark(#1d2421,#e7ece9);--muted:light-dark(#5f6a64,#98a6a0);
+--line:light-dark(#d8ddd5,#2c363c);--accent:light-dark(#2f5d50,#8fd0bb);--titan:light-dark(#7a1f1f,#ff8a7a);--ok:light-dark(#2e7d32,#7dd087);--fail:light-dark(#c62828,#ff8a80);
+--plain:light-dark(#ece6cf,#3a3d33);--forest:light-dark(#a9c58f,#2f4a2c);--mount:light-dark(#8e8a82,#55524c);--wall:light-dark(#cdbba7,#4d4136);--olymp:light-dark(#dcc68a,#6b5a2a);
+--trial:light-dark(#e2b9a2,#5d3b2d);--shrine:light-dark(#f6f2e4,#4a4a40);--seal:light-dark(#c3bce3,#3f3a63);--hover:light-dark(#f2f5f1,#212a30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+h1{font:700 20px/1.1 "Gowun Batang",serif;margin:0}
+.phase{font-weight:700;color:var(--accent);font-size:15px}
+.meter{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.bar{width:110px;height:9px;border-radius:5px;background:var(--line);overflow:hidden}.bar>i{display:block;height:100%;background:var(--titan)}
+.sp{flex:1}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer;min-height:36px}
+button:hover{background:var(--hover)}button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button.pri{background:var(--accent);color:light-dark(#fff,#12171a);border-color:var(--accent);font-weight:700}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.38;cursor:default}
+label.tg{display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+main{display:flex;height:calc(100vh - 57px)}
+#mapWrap{flex:1;display:flex;align-items:center;justify-content:center;padding:6px}
+#map{width:100%;height:100%;user-select:none;-webkit-user-select:none}
+aside{width:400px;border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:12px 14px}
+section{margin-bottom:14px}
+h2{font-size:13px;margin:0 0 6px;color:var(--muted);font-weight:700}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.chip{display:flex;align-items:center;gap:6px;padding:5px 7px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:13px;min-height:34px;text-align:left}
+.chip.act{outline:2px solid var(--accent);outline-offset:-1px}
+.dot{width:13px;height:13px;border-radius:50%;flex:none;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);display:inline-block}
+.chip .m{margin-left:auto;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ck{color:var(--ok);font-weight:700}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card h3{margin:0 0 6px;font:700 17px "Gowun Batang",serif;display:flex;align-items:center;gap:8px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}
+.stat{border:1px solid var(--line);border-radius:8px;padding:5px;text-align:center}
+.stat b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.stat span{font-size:12px;color:var(--muted)}
+.stat button{margin-top:4px;padding:2px 6px;min-height:28px;font-size:12px;width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.row b{color:var(--ink)}
+.hpbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:4px 0}.hpbar>i{display:block;height:100%;background:var(--ok)}
+.tools{display:flex;gap:5px;flex-wrap:wrap}
+.hint{color:var(--muted);font-size:13px;margin-top:6px;line-height:1.55}
+select{font:inherit;font-size:16px;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);max-width:100%}
+.log{font-size:13px;line-height:1.7;max-height:320px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+.log .ok{color:var(--ok)}.log .fail{color:var(--fail)}.log .info{color:var(--muted)}.log .big{font-weight:700;color:var(--titan)}
+.d{display:inline-block;min-width:19px;padding:0 3px;margin:0 1px;border-radius:4px;font-size:11px;line-height:17px;text-align:center;font-weight:700;color:#fff;vertical-align:1px}
+.d0{background:#b23a3a}.d1{background:#3d6fa8}.d2{background:#c9971c}.d3{background:#9aa09c}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{padding:4px;text-align:left;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+details{font-size:13px;line-height:1.65}summary{cursor:pointer;font-weight:700;color:var(--muted)}details ul{padding-left:18px;margin:6px 0}
+.banner{background:light-dark(#fff4d6,#3d3317);border:1px solid #c9971c;padding:9px 11px;border-radius:8px;margin-bottom:12px;font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:9}.modal.show{display:flex}
+.box{background:var(--panel);border-radius:12px;padding:18px 20px;width:min(340px,92vw)}.box h3{margin:0 0 10px;font:700 18px "Gowun Batang",serif}
+.hex{stroke:light-dark(#fff,#12171a);stroke-width:1.2;cursor:pointer}.hex:hover{filter:brightness(.93)}
+.np{pointer-events:none}
+.hl{fill:#ffe066;fill-opacity:.5;stroke:#e0a800;stroke-width:2}
+.selhex{fill:none;stroke:light-dark(#111,#fff);stroke-width:3}
+.tl{font-size:7.5px;font-weight:700;text-anchor:middle;fill:light-dark(#2b2f2c,#e7ece9)}
+/* 전투 연출 */
+.fx{position:fixed;inset:0;background:rgba(8,10,12,.58);display:none;align-items:center;justify-content:center;z-index:8;padding:12px}
+.fx.show{display:flex}
+.fxc{background:var(--panel);border-radius:16px;padding:20px 22px 16px;width:min(580px,96vw);max-height:92vh;overflow-y:auto;box-shadow:0 24px 70px rgba(0,0,0,.45);animation:pop .28s ease-out}
+.fxh{font:700 20px/1.2 "Gowun Batang",serif;text-align:center;margin:0 0 14px;color:var(--titan)}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:start}
+.side{text-align:center}
+.tok{width:58px;height:58px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25),0 6px 16px rgba(0,0,0,.2)}
+.tok.sm{width:34px;height:34px;font-size:11px;margin:0;border-width:2px;flex:none}
+.tok.kr{background:#5a1414;color:#f3d38a;border-color:#c9971c}
+.nm{font-weight:700;font-size:15px}
+.sub{font-size:12px;color:var(--muted);min-height:16px}
+.vsx{font:700 24px "Gowun Batang",serif;color:var(--muted);padding-top:18px}
+.dice{display:flex;flex-wrap:wrap;gap:4px;justify-content:center;margin:8px 0}
+.fxc .d{font-size:14px;min-width:30px;line-height:30px;border-radius:7px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}
+.roll{animation:roll .5s cubic-bezier(.2,.8,.3,1.25) both}
+@keyframes roll{0%{transform:translateY(-18px) rotate(-220deg) scale(.4);opacity:0}100%{transform:none;opacity:1}}
+.dmg{font:700 30px/1.1 "Noto Sans KR",sans-serif;color:var(--fail);animation:fadeup .45s both}
+.dmg.z{color:var(--muted);font-size:18px}
+.hpm{height:7px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px auto 0;width:80%}.hpm>i{display:block;height:100%;background:var(--ok);transition:width .6s ease .2s}
+.verdict{text-align:center;font-weight:700;margin-top:12px;animation:fadeup .45s both}
+.srow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.srow .dice{justify-content:flex-start;margin:0;flex:1}
+.srow .r{font-weight:700;white-space:nowrap}
+.win{background:light-dark(#fff4d6,#3d3317);border-radius:8px;padding-inline:6px}
+.fxf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+@keyframes fadeup{0%{opacity:0;transform:translateY(8px) scale(.85)}100%{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.92);opacity:0}100%{transform:none;opacity:1}}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.hit{animation:shake .3s ease both}
+@media (prefers-reduced-motion:reduce){.roll,.dmg,.fxc,.verdict,.hit{animation:none!important}.hpm>i{transition:none}}
+@media (max-width:900px){main{flex-direction:column;height:auto}#mapWrap{height:72vh}aside{width:auto;border-left:none;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>올림포스 쟁탈전</h1>
+  <span class="phase" id="phase"></span>
+  <span class="meter" id="meters"></span>
+  <span class="sp"></span>
+  <label class="tg"><input type="checkbox" id="secret"> 비밀 모드</label>
+  <button id="auto">▶ 자동 진행</button>
+  <select id="spd" aria-label="자동 진행 속도" style="font-size:14px;padding:5px"><option value="0.6">느리게</option><option value="1" selected>보통</option><option value="2.2">빠르게</option></select>
+  <button id="undo">되돌리기</button>
+  <button id="newg">새 게임</button>
+  <button id="resolve" class="pri">라운드 공개</button>
+</header>
+<main>
+  <div id="mapWrap"><svg id="map" aria-label="게임 맵"></svg></div>
+  <aside id="panel"></aside>
+</main>
+<div class="fx" id="fx" role="dialog" aria-modal="true" aria-label="전투 결과"><div class="fxc" id="fxc"></div></div>
+<div class="modal" id="modal"><div class="box">
+  <h3>새 게임</h3>
+  <label class="tg" style="font-size:15px">참가 인원 <select id="np"></select></label>
+  <p class="hint">크로노스의 체력은 인원에 맞춰 정해집니다. 비어 있는 거처는 아무도 쓰지 않습니다.</p>
+  <div class="tools" style="justify-content:flex-end;margin-top:10px"><button id="mcancel">취소</button><button id="mstart" class="pri">시작</button></div>
+</div></div>
+<script>
+{
+// ---------- 신과 능력치 ----------
+const ST=[['atk','전투'],['hp','체력'],['wis','지혜'],['div','신성']];
+const GODS=[
+{n:'제우스',s:'제우',c:'#f2c230',b:{atk:1,div:1}},{n:'헤라',s:'헤라',c:'#b07cc6',b:{hp:1,div:1}},{n:'포세이돈',s:'포세',c:'#1e5fd0',b:{hp:2}},
+{n:'데메테르',s:'데메',c:'#6fae3a',b:{hp:1,wis:1}},{n:'아테나',s:'아테',c:'#8fa3b0',b:{atk:1,wis:1}},{n:'아폴론',s:'아폴',c:'#f28c28',b:{wis:1,div:1}},
+{n:'아르테미스',s:'아르',c:'#1fa38a',b:{atk:1,hp:1}},{n:'아레스',s:'아레',c:'#d0342c',b:{atk:2}},{n:'아프로디테',s:'아프',c:'#f06aa8',b:{div:2}},
+{n:'헤파이스토스',s:'헤파',c:'#8a5a3c',b:{hp:1,atk:1}},{n:'헤르메스',s:'헤르',c:'#5bc8e8',b:{wis:2}},{n:'디오니소스',s:'디오',c:'#6b2c91',b:{hp:1,div:1}},
+{n:'하데스',s:'하데',c:'#2f2f3a',b:{atk:1,div:1}}];
+const N=g=>GODS[g].n;
+const MAXAW=15,MOVE=2,MATK=3,MHP=4,STATCAP=9,BARRIER=8;
+const kdef=()=>3+Math.floor(S.aw/4);
+const katk=()=>3+Math.floor(S.aw/3)+(S.aw>=MAXAW?3:0);
+const need=l=>4+2*l;
+
+// ---------- 맵 생성 (반지름 6 헥스) ----------
+const SQ3=Math.sqrt(3),SZ=28,R=6,STEP=2*Math.PI/13;
+const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+const P=[],KI={};
+for(let q=-R;q<=R;q++)for(let r=Math.max(-R,-q-R);r<=Math.min(R,-q+R);r++){
+  const x=SZ*SQ3*(q+r/2),y=SZ*1.5*r;KI[q+','+r]=P.length;
+  P.push({id:P.length,q,r,ring:Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r)),x,y,a:(((Math.atan2(y,x)+Math.PI/2)%(2*Math.PI))+2*Math.PI)%(2*Math.PI),t:'plain',name:'',home:null});
+}
+const NB=P.map(p=>DIRS.map(([a,b])=>KI[(p.q+a)+','+(p.r+b)]).filter(v=>v!==undefined));
+const CENTER=KI['0,0'];
+const hexDist=(a,b)=>{const A=P[a],B=P[b];return (Math.abs(A.q-B.q)+Math.abs(A.r-B.r)+Math.abs(A.q+A.r-B.q-B.r))/2};
+const angD=(a,b)=>{let d=Math.abs(a-b)%(2*Math.PI);return d>Math.PI?2*Math.PI-d:d};
+const ringS=k=>P.filter(p=>p.ring===k).sort((a,b)=>a.a-b.a);
+const SEALS=['옴팔로스','타르타로스의 문','오트리스 제단','스틱스 샘','레테 바위','코키토스 비석'];
+const TRIALS=['미노타우로스 미궁','히드라 늪','스핑크스 바위','메두사 동굴','키클롭스 동굴','스킬라 절벽','네메아 숲','스팀팔로스 호수','케르베로스 굴','라돈 정원','카리브디스 해안','황금 양털 숲'];
+const SHRINES=['델포이 신탁소','도도나 성소','엘레우시스 성소','올림피아 성역','델로스 성소','에피다우로스 성소'];
+const TNAME={plain:'평원',forest:'숲',mount:'산',wall:'티탄 성벽'};
+function buildMap(seed){
+  let s=seed;const rnd=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  P.forEach(p=>{p.t='plain';p.name='';p.home=null});
+  P[CENTER].t='olympus';P[CENTER].name='올림포스';
+  ringS(1).forEach(p=>p.t='wall');
+  for(let g=0;g<13;g++){const h=ringS(6).sort((a,b)=>angD(a.a,g*STEP)-angD(b.a,g*STEP))[0];h.t='home';h.home=g;h.name=N(g)+'의 거처'}
+  let si=0,ti=0,hi=0;
+  ringS(2).forEach((p,i)=>{if(i%4===0){p.t='seal';p.name=SEALS[si++]}});
+  ringS(3).forEach((p,i)=>{if(i%3===1){p.t='trial';p.name=TRIALS[ti++]}});
+  ringS(4).forEach((p,i)=>{if(i%4===2){p.t='shrine';p.name=SHRINES[hi++]}});
+  ringS(5).forEach((p,i)=>{if(p.t!=='plain')return;if(i%5===0&&ti<12){p.t='trial';p.name=TRIALS[ti++]}else if(i%10===5&&si<6){p.t='seal';p.name=SEALS[si++]}});
+  P.forEach(p=>{if(p.t!=='plain')return;const v=rnd();
+    if(p.ring>=3&&p.ring<=5&&v<0.15&&!NB[p.id].some(n=>P[n].t==='home'))p.t='mount';else if(v<0.42)p.t='forest'});
+  P.forEach(p=>{if(!p.name)p.name=TNAME[p.t]});
+  const seen=new Set([CENTER]),q=[CENTER];
+  while(q.length){const c=q.shift();NB[c].forEach(n=>{if(P[n].t!=='mount'&&!seen.has(n)){seen.add(n);q.push(n)}})}
+  return P.every(p=>p.t==='mount'||seen.has(p.id));
+}
+let seed=7;while(!buildMap(seed))seed++;
+const HEXPTS=P.map(p=>[0,1,2,3,4,5].map(i=>{const t=Math.PI/180*(60*i-30);return (p.x+SZ*Math.cos(t)).toFixed(1)+','+(p.y+SZ*Math.sin(t)).toFixed(1)}).join(' '));
+
+// ---------- 주사위 ----------
+const FACE=['검','방','번','·'];
+const roll=n=>Array.from({length:Math.max(0,n)},()=>[0,0,0,1,2,3][Math.floor(Math.random()*6)]);
+const cnt=d=>({sw:d.filter(x=>x===0).length,sh:d.filter(x=>x===1).length,lt:d.filter(x=>x===2).length});
+const dh=d=>d.map(x=>`<span class="d d${x}">${FACE[x]}</span>`).join('');
+function fight(an,dn,defSh){const a=roll(an),d=roll(dn),ac=cnt(a),dc=cnt(d);
+  return {a,d,toDef:Math.max(0,ac.sw-dc.sh-defSh)+ac.lt,toAtt:Math.max(0,dc.sw-ac.sh)+dc.lt}}
+
+// ---------- 상태 ----------
+const KEY='olympus-clash-v1';
+let S=null,H=[];
+const ui={active:null,secret:false};
+const maxHP=h=>h.st.hp*2;
+function newGame(n){
+  const players=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*13/n)%13))].sort((a,b)=>a-b);
+  const heroes={};
+  players.forEach(g=>{const st={atk:3,hp:3,wis:3,div:3};Object.entries(GODS[g].b).forEach(([k,v])=>st[k]+=v);
+    const home=P.find(p=>p.home===g).id;heroes[g]={pos:home,home,st,hp:st.hp*2,xp:0,lvl:1,pend:0,fame:0,bless:0,stun:0}});
+  const kmax=30+5*players.length;
+  S={round:1,aw:0,kHP:kmax,kMax:kmax,players,heroes,minions:[],mid:1,orders:{},cd:{},throne:null,winner:null,
+     log:[{c:'info',h:`새 게임 — ${players.length}명. 크로노스 체력 ${kmax}. 크로노스의 결계는 공격하는 신들의 레벨 합이 ${BARRIER} 이상이어야 뚫립니다. 크로노스를 쓰러뜨린 뒤 올림포스를 2라운드 연속 혼자 지키면 승리합니다.`}]};
+  H=[];ui.active=players[0];
+}
+const walk=n=>P[n].t!=='mount'&&(P[n].t!=='olympus'||S.kHP<=0);
+function reach(from,steps=MOVE){const seen=new Map([[from,0]]),q=[from];
+  while(q.length){const c=q.shift(),d=seen.get(c);if(d===steps)continue;
+    for(const n of NB[c]){if(!walk(n)||seen.has(n))continue;seen.set(n,d+1);q.push(n)}}return seen}
+const canAct=g=>S.heroes[g].stun!==S.round;
+const destOf=g=>{const o=S.orders[g];return o&&o.dst!=null?o.dst:S.heroes[g].pos};
+function actsFor(g){
+  const d=destOf(g),t=P[d].t,cool=(S.cd[d]||0)>S.round;
+  return {rest:true,attack:true,support:S.players.length>1,explore:t==='trial'&&!cool,pray:t==='shrine'||t==='home',seal:t==='seal'&&!cool&&S.kHP>0,siege:P[d].ring===1&&S.kHP>0};
+}
+const ACTN={none:'행동 없음',rest:'휴식',attack:'공격',support:'지원',explore:'탐색',pray:'기도',seal:'봉인 의식',siege:'크로노스 공격'};
+function nearTargets(g){
+  const d=destOf(g),out=[];
+  S.players.forEach(t=>{if(t!==g&&hexDist(S.heroes[t].pos,d)<=4)out.push({v:t,l:N(t),dist:hexDist(S.heroes[t].pos,d)})});
+  S.minions.forEach(m=>{if(hexDist(m.pos,d)<=3)out.push({v:'m'+m.id,l:'티탄 하수인 #'+m.id+' (체력 '+m.hp+')',dist:hexDist(m.pos,d)})});
+  return out.sort((a,b)=>a.dist-b.dist);
+}
+
+// ---------- 하수인 ----------
+function moveMinions(){
+  const occ=new Set(S.minions.map(m=>m.pos));
+  S.minions.forEach(m=>{
+    const prev=new Map([[m.pos,null]]),q=[m.pos];let found=null;
+    const heroAt=new Set(S.players.map(g=>S.heroes[g].pos).filter(p=>P[p].t!=='home'));
+    while(q.length&&!found){const c=q.shift();if(hexDist(c,m.pos)>5)continue;
+      for(const n of NB[c]){if(prev.has(n)||P[n].t==='mount'||P[n].t==='olympus')continue;prev.set(n,c);
+        if(heroAt.has(n)){found=n;break}q.push(n)}}
+    if(!found)return;
+    let step=found;while(prev.get(step)!==m.pos&&prev.get(step)!=null)step=prev.get(step);
+    if(heroAt.has(step)||hexDist(m.pos,found)<=1)return; // 이미 붙어 있으면 그대로
+    if(!occ.has(step)){occ.delete(m.pos);m.pos=step;occ.add(step)}
+  });
+}
+function spawnMinions(L){
+  const n=1+Math.floor(S.aw/6);let made=0;
+  const free=ringS(1).map(p=>p.id).filter(id=>!S.minions.some(m=>m.pos===id)).sort(()=>Math.random()-.5);
+  for(const id of free){if(made>=n||S.minions.length>=10)break;S.minions.push({id:S.mid++,pos:id,hp:MHP});made++}
+  if(made)L.push({c:'big',h:`티탄 하수인 ${made}마리가 성벽에서 나타났습니다.`});
+}
+
+// ---------- 라운드 판정 ----------
+function resolveRound(){
+  if(S.winner!=null)return;
+  H.push(JSON.stringify(S));if(H.length>40)H.shift();
+  const r=S.round,L=[{c:'info',h:`— ${r}라운드 공개 —`}],live=S.players,HE=S.heroes;
+  // 1. 이동
+  live.forEach(g=>{const h=HE[g],o=S.orders[g];if(!canAct(g)||!o||o.dst==null||o.dst===h.pos)return;if(reach(h.pos).has(o.dst))h.pos=o.dst});
+  // 2. 각성
+  if(S.kHP>0){S.aw=Math.min(MAXAW,S.aw+1);if(S.aw===MAXAW)L.push({c:'big',h:'크로노스가 완전히 깨어났습니다! 공격력이 크게 오르고 매 라운드 분노합니다.'})}
+  // 3. 하수인 이동
+  moveMinions();
+  // 4. 전투
+  const dmgH={},dmgM={},hitBy={},hitByM={},attacked=new Set(),blessUsed=new Set(),BT=[];
+  const side=(g,A)=>({n:N(g),c:GODS[g].c,s:GODS[g].s,sup:A?A.ss.map(N):[],bl:A?A.bl:false,hp:HE[g].hp,mx:maxHP(HE[g])});
+  const mside=m=>({n:'티탄 하수인 #'+m.id,c:'#7a1f1f',s:'하수',sup:[],bl:false,hp:m.hp,mx:MHP});
+  const add=(o,k,v)=>o[k]=(o[k]||0)+v;
+  const sups=g=>live.filter(s=>s!==g&&canAct(s)&&S.orders[s]&&S.orders[s].act==='support'&&S.orders[s].target===g&&hexDist(HE[s].pos,HE[g].pos)<=1);
+  function pool(g){let n=HE[g].st.atk;const ss=sups(g);ss.forEach(s=>n+=HE[s].st.atk);let b='';
+    if(HE[g].bless>0&&!blessUsed.has(g)){blessUsed.add(g);n+=2;b=' +축복'}
+    return {n,ss,bl:!!b,txt:(ss.length?` (+${ss.map(N).join(', ')} 지원)`:'')+b}}
+  live.forEach(g=>{const o=S.orders[g];if(!canAct(g)||!o||o.act!=='attack'||o.target==null)return;const h=HE[g];
+    if(typeof o.target==='number'){const t=o.target,th=HE[t];
+      if(hexDist(h.pos,th.pos)>1){L.push({c:'fail',h:`${N(g)}의 공격 빗나감 — ${N(t)}이(가) 닿지 않는 곳에 있음`});return}
+      const A=pool(g),D=pool(t),fo=P[th.pos].t==='forest'?1:0,f=fight(A.n,D.n,fo);
+      add(dmgH,t,f.toDef);add(dmgH,g,f.toAtt);(hitBy[t]=hitBy[t]||[]).push(g);attacked.add(t);h.xp+=1;th.xp+=1;
+      BT.push({k:'duel',a:side(g,A),d:{...side(t,D),fo:!!fo},ad:f.a,dd:f.d,toD:f.toDef,toA:f.toAtt});
+      L.push({c:'',h:`<b>${N(g)}</b>${A.txt} ${dh(f.a)} → <b>${N(t)}</b>${D.txt}${fo?' (숲 방패+1)':''} ${dh(f.d)} : ${N(t)} -${f.toDef}, ${N(g)} -${f.toAtt}`});
+    }else{const m=S.minions.find(x=>'m'+x.id===o.target);
+      if(!m||hexDist(h.pos,m.pos)>1){L.push({c:'fail',h:`${N(g)}의 공격 빗나감 — 하수인이 닿지 않음`});return}
+      const A=pool(g),fo=P[m.pos].t==='forest'?1:0,f=fight(A.n,MATK,fo);
+      add(dmgM,m.id,f.toDef);add(dmgH,g,f.toAtt);(hitByM[m.id]=hitByM[m.id]||[]).push(g);h.xp+=1;
+      BT.push({k:'duel',a:side(g,A),d:{...mside(m),fo:!!fo},ad:f.a,dd:f.d,toD:f.toDef,toA:f.toAtt});
+      L.push({c:'',h:`<b>${N(g)}</b>${A.txt} ${dh(f.a)} → 하수인 #${m.id} ${dh(f.d)} : 하수인 -${f.toDef}, ${N(g)} -${f.toAtt}`});}
+  });
+  // 크로노스 공성
+  const sieg=live.filter(g=>canAct(g)&&S.kHP>0&&S.orders[g]&&S.orders[g].act==='siege'&&P[HE[g].pos].ring===1);
+  if(sieg.length){let sw=0,lt=0;const rolls={};const parts=[],ev={k:'siege',parts:[],cnt:[]};
+    sieg.forEach(g=>{const A=pool(g),d=roll(A.n),c=cnt(d);rolls[g]=c;sw+=c.sw;lt+=c.lt;parts.push(`${N(g)}${A.txt} ${dh(d)}`);ev.parts.push({...side(g,A),dice:d})});
+    const lvSum=sieg.reduce((a,g)=>a+HE[g].lvl,0),kd=roll(kdef()),kc=cnt(kd),dmg=lvSum>=BARRIER?Math.max(0,sw-kc.sh)+lt:0;S.kHP=Math.max(0,S.kHP-dmg);
+    Object.assign(ev,{kd,dmg,lvSum,blocked:lvSum<BARRIER,kHP:S.kHP,kMax:S.kMax});BT.push(ev);
+    L.push({c:'big',h:`크로노스 공격! ${parts.join(' / ')} · 크로노스 방어 ${dh(kd)} → ${lvSum>=BARRIER?`피해 ${dmg}`:`결계에 막힘 (레벨 합 ${lvSum}/${BARRIER})`} (남은 체력 ${S.kHP})`});
+    sieg.forEach(g=>{const ka=roll(katk()),c=cnt(ka),d=Math.max(0,c.sw-rolls[g].sh)+c.lt;add(dmgH,g,d);HE[g].xp+=2;ev.cnt.push({...side(g),dice:ka,dmg:d});
+      L.push({c:'fail',h:`크로노스의 반격 → ${N(g)} ${dh(ka)} -${d}`})});
+    if(S.kHP===0){ev.killed=true;sieg.forEach(g=>{HE[g].fame+=5;HE[g].xp+=3});
+      L.push({c:'big',h:`크로노스가 쓰러졌습니다! ${sieg.map(N).join(', ')} 명성 +5. 이제 올림포스의 왕좌가 비었습니다.`})}}
+  // 하수인 공격
+  S.minions.forEach(m=>{const ts=live.filter(g=>hexDist(HE[g].pos,m.pos)<=1&&P[HE[g].pos].t!=='home');if(!ts.length)return;
+    const t=ts.sort((a,b)=>HE[a].hp-HE[b].hp)[0],D=pool(t),fo=P[HE[t].pos].t==='forest'?1:0,f=fight(MATK,D.n,fo);
+    BT.push({k:'duel',a:mside(m),d:{...side(t,D),fo:!!fo},ad:f.a,dd:f.d,toD:f.toDef,toA:f.toAtt});
+    add(dmgH,t,f.toDef);add(dmgM,m.id,f.toAtt);attacked.add(t);(hitByM[m.id]=hitByM[m.id]||[]).push(t);
+    L.push({c:'fail',h:`하수인 #${m.id} ${dh(f.a)} → <b>${N(t)}</b>${D.txt} ${dh(f.d)} : ${N(t)} -${f.toDef}, 하수인 -${f.toAtt}`})});
+  // 피해 적용
+  blessUsed.forEach(g=>HE[g].bless--);
+  S.minions=S.minions.filter(m=>{m.hp-=dmgM[m.id]||0;if(m.hp>0)return true;
+    const cr=[...new Set(hitByM[m.id]||[])];cr.forEach(g=>{HE[g].xp+=3;HE[g].fame+=1});
+    L.push({c:'ok',h:`하수인 #${m.id} 처치${cr.length?' — '+cr.map(N).join(', ')+' 경험 +3, 명성 +1':''}`});return false});
+  const died=new Set();
+  live.forEach(g=>{const h=HE[g];h.hp-=dmgH[g]||0;if(h.hp>0)return;died.add(g);
+    const cr=[...new Set(hitBy[g]||[])].filter(k=>k!==g);cr.forEach(k=>{HE[k].fame+=2;HE[k].xp+=3});
+    h.fame=Math.max(0,h.fame-2);h.pos=h.home;h.hp=maxHP(h);h.stun=r+1;
+    L.push({c:'big',h:`${N(g)} 쓰러짐 — 거처에서 부활하고 다음 라운드를 쉽니다. 명성 -2${cr.length?', '+cr.map(N).join(', ')+' 명성 +2':''}`})});
+  if(died.size)BT.push({k:'ko',names:[...died].map(g=>({n:N(g),c:GODS[g].c,s:GODS[g].s}))});
+  // 5. 행동
+  const used=[];
+  live.forEach(g=>{const h=HE[g],o=S.orders[g];if(!canAct(g)||died.has(g)||!o)return;const p=P[h.pos],cool=(S.cd[h.pos]||0)>r;
+    if(['rest','explore','pray','seal'].includes(o.act)&&attacked.has(g)){L.push({c:'fail',h:`${N(g)}의 ${ACTN[o.act]} — 공격받아 방해됨`});return}
+    const heal=v=>{const b=h.hp;h.hp=Math.min(maxHP(h),h.hp+v);return h.hp-b};
+    if(o.act==='rest'){const v=heal(p.t==='home'?99:2);L.push({c:'ok',h:`${N(g)} 휴식 — 체력 +${v}`})}
+    else if(o.act==='pray'&&(p.t==='shrine'||p.t==='home')){const v=heal(h.st.div);h.fame+=1;L.push({c:'ok',h:`${N(g)} ${p.name}에서 기도 — 체력 +${v}, 명성 +1`})}
+    else if(o.act==='explore'&&p.t==='trial'&&!cool){const d=roll(h.st.wis),c=cnt(d),ok=c.sw+c.lt>=2;used.push([h.pos,3]);
+      if(ok){const k=Math.floor(Math.random()*6);let t;
+        if(k<2){h.xp+=3;t='경험 +3'}else if(k===2){h.fame+=2;t='명성 +2'}else if(k===3){h.bless+=1;t='축복 +1 (다음 전투 주사위 +2)'}else if(k===4){h.hp=maxHP(h);t='체력 전부 회복'}else{h.xp+=2;h.fame+=1;t='경험 +2, 명성 +1'}
+        L.push({c:'ok',h:`${N(g)} ${p.name} 탐색 ${dh(d)} 성공 — ${t}`})}
+      else{h.hp=Math.max(1,h.hp-2);h.xp+=1;L.push({c:'fail',h:`${N(g)} ${p.name} 탐색 ${dh(d)} 실패 — 체력 -2`})}}
+    else if(o.act==='seal'&&p.t==='seal'&&!cool&&S.kHP>0){const d=roll(h.st.div),c=cnt(d),ok=c.sw+c.lt>=2;used.push([h.pos,2]);
+      if(ok){S.aw=Math.max(0,S.aw-1);h.fame+=2;h.xp+=2;L.push({c:'ok',h:`${N(g)} ${p.name} 봉인 의식 ${dh(d)} 성공 — 각성 -1, 명성 +2`})}
+      else{h.xp+=1;L.push({c:'fail',h:`${N(g)} ${p.name} 봉인 의식 ${dh(d)} 실패`})}}
+    else if(o.act&&o.act!=='none'&&!['attack','support','siege'].includes(o.act))L.push({c:'fail',h:`${N(g)}의 ${ACTN[o.act]} — 이 칸에서는 할 수 없음`});
+  });
+  used.forEach(([pid,c])=>S.cd[pid]=r+c);
+  // 6. 크로노스의 분노
+  if(S.kHP>0&&(r%3===0||S.aw>=MAXAW)){const top=Math.max(...live.map(g=>HE[g].fame));
+    if(top>0){const g=live.find(k=>HE[k].fame===top),d=S.aw>=MAXAW?3:2;HE[g].hp=Math.max(1,HE[g].hp-d);
+      L.push({c:'big',h:`크로노스의 분노 — 명성 1위 ${N(g)}에게 번개 피해 ${d}`})}}
+  // 7. 하수인 소환
+  if(S.kHP>0&&r%3===0)spawnMinions(L);
+  // 8. 레벨업
+  live.forEach(g=>{const h=HE[g];while(h.xp>=need(h.lvl)){h.xp-=need(h.lvl);h.lvl++;h.pend++;L.push({c:'ok',h:`${N(g)} 레벨 ${h.lvl} 달성 — 능력치 1개를 올리세요`})}});
+  // 9. 왕좌
+  if(S.kHP<=0){const on=live.filter(g=>HE[g].pos===CENTER);
+    if(on.length===1){const g=on[0];
+      if(S.throne&&S.throne.g===g&&S.throne.r===r-1){S.winner=g;L.push({c:'big',h:`${N(g)}이(가) 올림포스의 왕좌를 지켜냈습니다. 최종 승리!`})}
+      else{S.throne={g,r};L.push({c:'big',h:`${N(g)}이(가) 왕좌에 앉았습니다. 다음 라운드 끝까지 혼자 버티면 승리합니다.`})}}
+    else if(on.length>1){ // 왕좌 쟁탈: 모두 전투 주사위를 굴려 검+번개가 가장 많은 신만 남음
+      const sc=on.map(g=>{const d=roll(HE[g].st.atk),c=cnt(d);return {g,d,v:c.sw+c.lt}}),top=Math.max(...sc.map(x=>x.v)),win=sc.filter(x=>x.v===top);
+      const keep=win.length===1?win[0].g:null,walls=ringS(1).map(p=>p.id);
+      sc.forEach(x=>{if(x.g===keep)return;const h=HE[x.g];h.pos=walls[Math.floor(Math.random()*walls.length)];h.hp=Math.max(1,h.hp-2)});
+      BT.push({k:'throne',parts:sc.map(x=>({n:N(x.g),c:GODS[x.g].c,s:GODS[x.g].s,dice:x.d,v:x.v,win:x.g===keep}))});
+      L.push({c:'big',h:`왕좌 쟁탈 — ${sc.map(x=>`${N(x.g)} ${dh(x.d)}`).join(' / ')} → ${keep!=null?N(keep)+'만 올림포스에 남고 나머지는 성벽으로 밀려납니다 (체력 -2)':'동점이라 모두 성벽으로 밀려납니다 (체력 -2)'}`});
+      if(keep!=null){if(S.throne&&S.throne.g===keep&&S.throne.r===r-1){S.winner=keep;L.push({c:'big',h:`${N(keep)}이(가) 올림포스의 왕좌를 지켜냈습니다. 최종 승리!`})}else{S.throne={g:keep,r};L.push({c:'big',h:`${N(keep)}이(가) 왕좌에 앉았습니다. 다음 라운드 끝까지 지키면 승리합니다.`})}}
+      else S.throne=null}
+    else S.throne=null}
+  S.orders={};S.round++;S.log=L;S.battles=BT;S.battleRound=r;
+}
+
+// ---------- 입력 ----------
+const svg=document.getElementById('map'),panel=document.getElementById('panel');
+function onHex(pid){
+  if(S.winner!=null)return;const g=ui.active;
+  if(g!=null&&canAct(g)&&reach(S.heroes[g].pos).has(pid)){
+    const o=S.orders[g]=S.orders[g]||{act:'none',target:null};o.dst=pid;
+    if(!actsFor(g)[o.act]&&o.act!=='none')o.act='none';return}
+  const here=S.players.filter(k=>S.heroes[k].pos===pid);
+  if(here.length&&(!ui.secret||here.includes(g)))ui.active=here.includes(g)?here[(here.indexOf(g)+1)%here.length]:here[0];
+}
+
+// ---------- 그리기 ----------
+const xs=P.map(p=>p.x),ys=P.map(p=>p.y);
+svg.setAttribute('viewBox',`${Math.min(...xs)-SZ-4} ${Math.min(...ys)-SZ-4} ${Math.max(...xs)-Math.min(...xs)+2*SZ+8} ${Math.max(...ys)-Math.min(...ys)+2*SZ+8}`);
+const tc=hex=>{const c=parseInt(hex.slice(1),16);return (0.299*(c>>16)+0.587*((c>>8)&255)+0.114*(c&255))>150?'#1d2421':'#fff'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FILL={plain:'var(--plain)',forest:'var(--forest)',mount:'var(--mount)',wall:'var(--wall)',olympus:'var(--olymp)',trial:'var(--trial)',shrine:'var(--shrine)',seal:'var(--seal)',home:'var(--plain)'};
+const TDESC={plain:'평원',forest:'숲 — 이 칸에서 공격받으면 방패 +1',mount:'산 — 지나갈 수 없음',wall:'티탄 성벽 — 크로노스를 공격할 수 있는 칸',olympus:'올림포스 — 크로노스가 잠든 곳',trial:'시련 — 탐색 가능 (지혜 판정)',shrine:'성소 — 기도로 체력 회복 + 명성',seal:'봉인석 — 봉인 의식 (신성 판정)으로 각성 -1',home:'거처 — 기도·휴식으로 완전 회복, 하수인이 들어오지 않음'};
+function icon(p){const x=p.x,y=p.y-13,cool=(S.cd[p.id]||0)>S.round?' opacity=".3"':'';
+  if(p.t==='mount')return `<path d="M${x-15} ${p.y+11}L${x-3} ${p.y-12}L${x+4} ${p.y-2}L${x+8} ${p.y-8}L${x+16} ${p.y+11}Z" fill="light-dark(#6f6b64,#3c3a36)"/><path d="M${x-3} ${p.y-12}L${x+1} ${p.y-5}L${x-6} ${p.y-6}Z" fill="#f4f4f0"/>`;
+  if(p.t==='forest')return `<path d="M${x-9} ${y+5}l4-9l4 9zM${x+1} ${y+6}l4-10l4 10z" fill="light-dark(#5d8a49,#4f7a44)"/>`;
+  if(p.t==='trial')return `<polygon points="${x},${y-6} ${x+2},${y-1.5} ${x+6},${y-1} ${x+3},${y+2} ${x+4},${y+6} ${x},${y+4} ${x-4},${y+6} ${x-3},${y+2} ${x-6},${y-1} ${x-2},${y-1.5}" fill="#9b4a2c"${cool}/>`;
+  if(p.t==='shrine')return `<path d="M${x-7} ${y-3}h14l-7-4z M${x-5} ${y-2}h2v8h-2z M${x-1} ${y-2}h2v8h-2z M${x+3} ${y-2}h2v8h-2z M${x-7} ${y+6}h14v1.5h-14z" fill="light-dark(#8b7f60,#cfc6a8)"/>`;
+  if(p.t==='seal')return `<polygon points="${x},${y-6} ${x+5},${y} ${x},${y+6} ${x-5},${y}" fill="#5b4fa8" stroke="#fff" stroke-width="1"${cool}/>`;
+  if(p.t==='home')return `<text class="tl" x="${x}" y="${p.y-14}">${GODS[p.home].s}</text>`;
+  return '';
+}
+function arrow(x1,y1,x2,y2,col,dash,w=2.5){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;
+  const sx=x1+ux*10,sy=y1+uy*10,ex=x2-ux*10,ey=y2-uy*10,hx=ex-ux*7,hy=ey-uy*7,px=-uy*4.5,py=ux*4.5,da=dash?` stroke-dasharray="${dash}"`:'';
+  return `<line x1="${sx}" y1="${sy}" x2="${hx}" y2="${hy}" stroke="#fff" stroke-width="${w+2}" opacity=".85" stroke-linecap="round"${da}/><line x1="${sx}" y1="${sy}" x2="${hx}" y2="${hy}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"${da}/><polygon points="${ex},${ey} ${hx+px},${hy+py} ${hx-px},${hy-py}" fill="${col}" stroke="#fff"/>`}
+const OFF=[[0,0],[-9,-6],[9,-6],[-9,7],[9,7],[0,-11],[0,11]];
+function heroXY(){const by={},xy={};S.players.forEach(g=>{const p=S.heroes[g].pos;(by[p]=by[p]||[]).push(g)});
+  Object.entries(by).forEach(([pid,gs])=>gs.forEach((g,i)=>{const o=gs.length===1?[0,0]:OFF[(i+1)%OFF.length];xy[g]=[P[pid].x+o[0],P[pid].y+o[1]+(gs.length===1?3:0)]}));return xy}
+function renderMap(){
+  const g=ui.active,hl=g!=null&&canAct(g)&&S.winner==null?reach(S.heroes[g].pos):new Map();
+  let s='',ov='',ic='',ord='',un='';const xy=heroXY();
+  P.forEach(p=>{
+    const tip=`${p.name}${p.name!==TNAME[p.t]?' · '+TDESC[p.t]:' — '+TDESC[p.t]}${(S.cd[p.id]||0)>S.round?` (재사용까지 ${S.cd[p.id]-S.round}라운드)`:''}`;
+    s+=`<polygon class="hex" data-p="${p.id}" points="${HEXPTS[p.id]}" fill="${FILL[p.t]}"><title>${esc(tip)}</title></polygon>`;
+    if(p.t==='home'&&S.players.includes(p.home))ov+=`<polygon points="${HEXPTS[p.id]}" fill="${GODS[p.home].c}" fill-opacity=".38" stroke="${GODS[p.home].c}" stroke-width="2"/>`;
+    if(hl.has(p.id))ov+=`<polygon class="hl" points="${HEXPTS[p.id]}"/>`;
+    ic+=icon(p);
+  });
+  const C=P[CENTER];
+  if(S.kHP>0){const w=40,f=S.kHP/S.kMax;
+    un+=`<circle cx="${C.x}" cy="${C.y}" r="17" fill="#5a1414" stroke="#c9971c" stroke-width="2.5"/><text x="${C.x}" y="${C.y+4}" font-size="11" font-weight="700" fill="#f3d38a" text-anchor="middle">크로노스</text>
+    <rect x="${C.x-w/2}" y="${C.y-26}" width="${w}" height="5" rx="2" fill="#2b2b2b"/><rect x="${C.x-w/2}" y="${C.y-26}" width="${w*f}" height="5" rx="2" fill="#e04040"/>`}
+  else ic+=`<path d="M${C.x-9} ${C.y+8}v-12l5 5l4-8l4 8l5-5v12z" fill="#c9971c" stroke="#fff" stroke-width="1.2" opacity=".85"/>`;
+  S.minions.forEach(m=>{const p=P[m.pos];un+=`<polygon points="${p.x},${p.y-10} ${p.x+9},${p.y} ${p.x},${p.y+10} ${p.x-9},${p.y}" fill="#7a1f1f" stroke="#fff" stroke-width="1.5"/><text x="${p.x}" y="${p.y+3.5}" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">${m.hp}</text>`});
+  const vis=k=>!ui.secret||k===ui.active;
+  S.players.forEach(k=>{const o=S.orders[k];if(!o||!vis(k))return;const h=S.heroes[k],col=GODS[k].c,[x,y]=xy[k],d=o.dst!=null?o.dst:h.pos;
+    if(d!==h.pos)ord+=arrow(x,y,P[d].x,P[d].y,col,'');
+    if(o.act==='attack'&&o.target!=null){const tp=typeof o.target==='number'?S.heroes[o.target].pos:(S.minions.find(m=>'m'+m.id===o.target)||{}).pos;
+      if(tp!=null)ord+=arrow(P[d].x,P[d].y,P[tp].x,P[tp].y,'#d0342c','4 3',2)}
+    if(o.act==='support'&&o.target!=null)ord+=arrow(P[d].x,P[d].y,P[S.heroes[o.target].pos].x,P[S.heroes[o.target].pos].y,'#2e9e5b','2 3',2);
+    if(o.act==='siege')ord+=arrow(P[d].x,P[d].y,C.x,C.y,'#c9971c','4 3',2.2)});
+  S.players.forEach(k=>{const h=S.heroes[k],[x,y]=xy[k],G=GODS[k],st=h.stun===S.round;
+    un+=`<g${st?' opacity=".45"':''}><circle cx="${x}" cy="${y}" r="${k===ui.active?11.5:10}" fill="${G.c}" stroke="${k===ui.active?'light-dark(#111,#fff)':'#fff'}" stroke-width="${k===ui.active?3:2}"/><text x="${x}" y="${y+3}" font-size="8" font-weight="700" fill="${tc(G.c)}" text-anchor="middle">${G.s}</text>
+    <rect x="${x-9}" y="${y+11}" width="18" height="3" fill="#333"/><rect x="${x-9}" y="${y+11}" width="${18*Math.max(0,h.hp)/maxHP(h)}" height="3" fill="#5fcf6a"/></g>`});
+  if(S.throne){const [x,y]=xy[S.throne.g]||[C.x,C.y];un+=`<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="#c9971c" stroke-width="2.5" stroke-dasharray="4 2"/>`}
+  svg.innerHTML=s+`<g class="np">${ov}${ic}${ord}${un}</g>`;
+}
+function renderPanel(){
+  document.getElementById('phase').textContent=S.winner!=null?'게임 종료':`${S.round}라운드 · 명령`;
+  document.getElementById('meters').innerHTML=S.kHP>0?`각성 <span class="bar"><i style="width:${S.aw/MAXAW*100}%"></i></span>${S.aw}/${MAXAW} · 크로노스 ${S.kHP}/${S.kMax}`:'크로노스 쓰러짐 · 왕좌 쟁탈';
+  document.getElementById('resolve').disabled=S.winner!=null;document.getElementById('undo').disabled=!H.length;
+  const g=ui.active,HE=S.heroes;let h='';
+  if(S.winner!=null)h+=`<div class="banner">${N(S.winner)} 최종 승리 — ${S.round-1}라운드</div>`;
+  h+=`<section><h2>신 선택</h2><div class="chips">${S.players.map(k=>{const o=S.orders[k],done=o&&(o.dst!=null||o.act!=='none');return `<button class="chip${k===g?' act':''}" data-act="pl" data-g="${k}"><span class="dot" style="background:${GODS[k].c}"></span>${N(k)}${done?' <span class="ck">✓</span>':''}<span class="m">${HE[k].stun===S.round?'휴식 중':`Lv${HE[k].lvl} · ${HE[k].hp}/${maxHP(HE[k])}`}</span></button>`}).join('')}</div></section>`;
+  if(g!=null){const x=HE[g],o=S.orders[g]||{act:'none',target:null},av=actsFor(g),d=destOf(g);
+    h+=`<section class="card"><h3><span class="dot" style="background:${GODS[g].c}"></span>${N(g)} <span style="font:500 13px 'Noto Sans KR';color:var(--muted)">레벨 ${x.lvl}</span></h3>
+    <div class="hpbar"><i style="width:${x.hp/maxHP(x)*100}%"></i></div>
+    <div class="row"><span>체력 <b>${x.hp}/${maxHP(x)}</b></span><span>경험 <b>${x.xp}/${need(x.lvl)}</b></span><span>명성 <b>${x.fame}</b></span>${x.bless?`<span>축복 <b>${x.bless}</b></span>`:''}<span>위치 <b>${esc(P[x.pos].name)}</b></span></div>
+    <div class="stats">${ST.map(([k,l])=>`<div class="stat"><b>${x.st[k]}</b><span>${l}</span>${x.pend>0&&x.st[k]<STATCAP?`<button data-act="lv" data-k="${k}">+1</button>`:''}</div>`).join('')}</div>
+    ${x.pend>0?`<div class="hint" style="color:var(--ok)">능력치 포인트 ${x.pend}개 — 올릴 능력치를 고르세요.</div>`:''}`;
+    if(x.stun===S.round)h+=`<div class="hint">쓰러졌다가 부활해 이번 라운드는 쉽니다.</div>`;
+    else if(S.winner==null){
+      h+=`<h2 style="margin-top:10px">이번 라운드 명령</h2><div class="row" style="margin-bottom:6px"><span>목적지 <b>${esc(P[d].name)}</b>${d===x.pos?' (제자리)':''}</span></div>
+      <div class="tools">${Object.keys(ACTN).map(a=>`<button data-act="ac" data-a="${a}" class="${o.act===a?'on':''}"${a==='none'||av[a]?'':' disabled'}>${ACTN[a]}</button>`).join('')}</div>`;
+      if(o.act==='attack'||o.act==='support'){const ts=nearTargets(g).filter(t=>o.act==='attack'||typeof t.v==='number');
+        h+=`<div style="margin-top:8px"><select id="tsel"><option value="">— 대상 선택 —</option>${ts.map(t=>`<option value="${t.v}"${String(o.target)===String(t.v)?' selected':''}>${esc(t.l)} · 거리 ${t.dist}</option>`).join('')}</select></div>`}
+      h+=`<div class="hint">노란 칸을 눌러 이동할 곳(최대 ${MOVE}칸)을 정합니다. ${{none:'',rest:'휴식: 체력 +2 (거처에서는 완전 회복).',attack:'공격: 이동 후 대상이 인접하거나 같은 칸에 있어야 전투가 벌어집니다. 양쪽 모두 전투 주사위를 굴립니다.',support:'지원: 이동 후 대상과 인접하면 대상의 모든 전투에 내 전투 주사위를 보탭니다.',explore:'탐색: 지혜 주사위에서 검·번개가 2개 이상이면 보상, 아니면 체력 -2.',pray:'기도: 신성만큼 체력 회복, 명성 +1.',seal:'봉인 의식: 신성 주사위에서 검·번개가 2개 이상이면 각성 -1, 명성 +2.',siege:'크로노스 공격: 같은 라운드에 공격한 모든 신의 주사위를 합칩니다. 레벨 합이 ${BARRIER} 이상이어야 결계를 뚫습니다. 크로노스는 공격한 신 모두에게 반격합니다.'}[o.act]}</div>`;
+    }
+    h+='</section>';
+  }
+  h+=`<section><h2>공개 기록</h2><div class="log">${S.log.map(l=>`<div class="${l.c}">${l.h}</div>`).join('')}</div></section>`;
+  const rows=[...S.players].sort((a,b)=>HE[b].fame-HE[a].fame||HE[b].lvl-HE[a].lvl);
+  h+=`<section><h2>명성 순위</h2><table><thead><tr><th>신</th><th class="n">명성</th><th class="n">Lv</th><th class="n">전·체·지·신</th></tr></thead><tbody>${rows.map(k=>`<tr><td><span class="dot" style="background:${GODS[k].c};vertical-align:-2px"></span> ${N(k)}</td><td class="n">${HE[k].fame}</td><td class="n">${HE[k].lvl}</td><td class="n">${ST.map(([s])=>HE[k].st[s]).join('·')}</td></tr>`).join('')}</tbody></table></section>`;
+  h+=`<section><details><summary>규칙 요약</summary><ul>
+  <li>모든 신이 <b>이동(최대 ${MOVE}칸) + 행동 1개</b>를 비밀리에 정하고, 라운드 공개로 동시에 처리합니다. 처리 순서는 이동 → 각성 → 하수인 이동 → 전투 → 행동입니다.</li>
+  <li><b>능력치</b>: 전투 = 전투 주사위 수, 체력 × 2 = 최대 체력, 지혜 = 탐색 주사위, 신성 = 기도 회복량과 봉인 주사위.</li>
+  <li><b>주사위</b>: 면 6개 중 검 3, 방패 1, 번개 1, 빈 면 1. 피해는 (내 검 − 상대 방패) + 번개이고, 번개는 막을 수 없습니다. 숲에서 공격받으면 방패 +1.</li>
+  <li><b>성장</b>: 전투·탐색·봉인·처치로 경험을 얻고, 레벨이 오르면 능력치 1개를 +1 합니다. 탐색 보상으로 축복(다음 전투 주사위 +2)도 얻습니다.</li>
+  <li><b>크로노스</b>: 매 라운드 각성이 1씩 오르고, 각성이 높을수록 반격이 강해집니다. 3라운드마다 성벽에서 하수인이 나오고 명성 1위에게 번개를 내립니다. 각성이 최대가 되면 매 라운드 분노합니다. 봉인 의식으로 각성을 늦출 수 있습니다.</li>
+  <li><b>협공</b>: 티탄 성벽(올림포스 바로 옆)에서 여러 신이 같은 라운드에 크로노스를 공격하면 주사위를 합칩니다. 단, 크로노스의 <b>결계</b> 때문에 공격한 신들의 레벨 합이 ${BARRIER} 이상이어야 피해가 들어갑니다. 혼자 크게 성장하거나 동료와 힘을 합쳐야 합니다. 지원 명령으로 동료에게 주사위를 더 보탤 수도 있습니다.</li>
+  <li><b>쓰러지면</b> 거처에서 부활하고 한 라운드를 쉬며 명성 -2. 쓰러뜨린 쪽은 명성 +2.</li>
+  <li><b>자동 진행</b>: 모든 신을 간단한 AI가 조종해 라운드와 전투 연출이 저절로 넘어갑니다. 체력이 낮으면 성소로 가서 회복하고, 레벨 3 전에는 시련과 봉인석에서 성장합니다. 그 뒤에는 성벽에 모여 크로노스를 협공하고, 크로노스가 쓰러지면 왕좌로 몰려듭니다. 언제든 멈추고 직접 이어서 할 수 있습니다.</li>
+  <li><b>승리</b>: 크로노스가 쓰러지면 올림포스에 들어갈 수 있습니다. 라운드가 끝날 때 올림포스에 혼자 있고, 다음 라운드 끝까지 그대로 버티면 최종 승리합니다. 여러 신이 함께 올림포스에 있으면 왕좌 쟁탈 주사위를 굴려 가장 높은 신만 남고 나머지는 성벽으로 밀려납니다.</li></ul></details></section>`;
+  panel.innerHTML=h;
+  const ts=document.getElementById('tsel');if(ts)ts.onchange=e=>{const v=e.target.value,o=S.orders[g];o.target=v===''?null:(v[0]==='m'?v:+v);render()};
+}
+// ---------- 자동 진행 AI ----------
+function walkDist(goals){const d=new Map(),q=[];goals.forEach(g=>{d.set(g,0);q.push(g)});
+  while(q.length){const c=q.shift();for(const n of NB[c]){if(d.has(n)||!walk(n))continue;d.set(n,d.get(c)+1);q.push(n)}}return d}
+function aiOrders(){
+  S.players.forEach(g=>{const h=S.heroes[g];
+    while(h.pend>0){const r=Math.random(),k=r<.45?'atk':r<.75?'hp':r<.88?'wis':'div';if(h.st[k]>=STATCAP)continue;h.pend--;h.st[k]++;if(k==='hp')h.hp+=2}
+    if(!canAct(g))return;
+    const low=h.hp<=Math.ceil(maxHP(h)*0.4);let goals,mode;
+    if(low){goals=P.filter(p=>p.t==='shrine'||p.id===h.home).map(p=>p.id);mode='heal'}
+    else if(S.kHP>0&&(h.lvl>=3||S.aw>=10)){goals=ringS(1).map(p=>p.id);mode='siege'}
+    else if(S.kHP>0){goals=P.filter(p=>(p.t==='trial'||p.t==='seal')&&(S.cd[p.id]||0)<=S.round).map(p=>p.id);mode='grow';if(!goals.length){goals=ringS(1).map(p=>p.id);mode='siege'}}
+    else{goals=[CENTER];mode='throne'}
+    const dist=walkDist(goals),R=reach(h.pos);let best=h.pos,bv=Infinity;
+    R.forEach((_,pid)=>{const v=(dist.has(pid)?dist.get(pid):99)+Math.random()*0.6;if(v<bv){bv=v;best=pid}});
+    const o=S.orders[g]={dst:best,act:'rest',target:null};const av=actsFor(g);
+    const foes=nearTargets(g).filter(t=>t.dist<=1);
+    if(mode==='heal')o.act=av.pray?'pray':'rest';
+    else if(mode==='siege'&&av.siege)o.act='siege';
+    else if(mode==='grow'&&av.explore)o.act='explore';
+    else if(mode==='grow'&&av.seal)o.act='seal';
+    else if(mode==='throne'&&foes.length){o.act='attack';o.target=foes[0].v}
+    if(o.act==='rest'&&foes.length&&Math.random()<.7){o.act='attack';o.target=foes[0].v}
+    else if(o.act==='rest'&&Math.random()<.25){const ally=nearTargets(g).find(t=>typeof t.v==='number'&&t.dist<=1);if(ally){o.act='support';o.target=ally.v}}
+  });
+}
+let AT=null;
+const spd=()=>+document.getElementById('spd').value||1;
+function autoStep(){AT=null;if(!ui.auto)return;
+  if(S.winner!=null){setAuto(false);return}
+  if(fx.classList.contains('show'))return;
+  aiOrders();resolveRound();render();
+  if(S.battles&&S.battles.length)fxOpen(S.battles);else AT=setTimeout(autoStep,900/spd());
+}
+function setAuto(on){ui.auto=on;clearTimeout(AT);AT=null;const b=document.getElementById('auto');b.textContent=on?'❚❚ 멈춤':'▶ 자동 진행';b.classList.toggle('on',on);
+  if(on&&!fx.classList.contains('show'))autoStep()}
+
+// ---------- 전투 연출 ----------
+const fx=document.getElementById('fx'),fxc=document.getElementById('fxc');let FQ=[],FI=0;
+const DSTEP=90;
+const dice=(d,base=0)=>`<div class="dice">${d.map((x,i)=>`<span class="d d${x} roll" style="animation-delay:${base+i*DSTEP}ms">${FACE[x]}</span>`).join('')}</div>`;
+const tok=(x,cls='')=>`<div class="tok ${cls}" style="background:${x.c};color:${tc(x.c)}">${esc(x.s)}</div>`;
+const later=ms=>`style="animation-delay:${ms}ms"`;
+function hpMeter(x,dmg,delay){const a=Math.max(0,x.hp)/x.mx*100,b=Math.max(0,x.hp-dmg)/x.mx*100;
+  return `<div class="hpm"><i data-to="${b}" data-delay="${delay}" style="width:${a}%"></i></div><div class="sub">체력 ${x.hp} → ${Math.max(0,x.hp-dmg)}</div>`}
+function fxBody(e){
+  if(e.k==='duel'){const n=Math.max(e.ad.length,e.dd.length),t=n*DSTEP+500;
+    const sideH=(x,d,dmg,role)=>`<div class="side">${tok(x)}<div class="nm">${esc(x.n)}</div><div class="sub">${role}${x.sup.length?' · 지원 '+esc(x.sup.join(', ')):''}${x.bl?' · 축복':''}${x.fo?' · 숲 방패+1':''}</div>${dice(d)}
+      <div class="dmg${dmg?'':' z'}" ${later(t)}>${dmg?'−'+dmg:'피해 없음'}</div>${hpMeter(x,dmg,t)}</div>`;
+    const v=e.toD>e.toA?`${e.a.n} 우세`:e.toA>e.toD?`${e.d.n} 우세`:'팽팽한 접전';
+    return `<div class="fxh">전투</div><div class="vs">${sideH(e.a,e.ad,e.toA,'공격')}<div class="vsx">VS</div>${sideH(e.d,e.dd,e.toD,'방어')}</div><div class="verdict" ${later(t+150)}>${esc(v)}</div>`}
+  if(e.k==='siege'){let t=0;
+    const rows=e.parts.map(x=>{const r=`<div class="srow">${tok(x,'sm')}<div style="flex:none;min-width:70px"><div class="nm" style="font-size:13px">${esc(x.n)}</div><div class="sub">${x.sup.length?'지원 '+esc(x.sup.join(', ')):''}${x.bl?' 축복':''}</div></div>${dice(x.dice,t)}</div>`;t+=x.dice.length*DSTEP;return r}).join('');
+    const kt=t+200,rt=kt+e.kd.length*DSTEP+400;
+    const res=e.blocked?`<div class="dmg z" ${later(rt)}>결계에 막힘 (레벨 합 ${e.lvSum}/${BARRIER})</div>`:`<div class="dmg" ${later(rt)}>−${e.dmg}</div>`;
+    let ct=rt+500;const cr=e.cnt.map(x=>{const r=`<div class="srow">${tok(x,'sm')}<div class="nm" style="font-size:13px;min-width:70px">${esc(x.n)}</div>${dice(x.dice,ct)}<span class="r" style="color:var(--fail)">−${x.dmg}</span></div>`;ct+=x.dice.length*DSTEP;return r}).join('');
+    return `<div class="fxh">크로노스 공격</div>${rows}
+      <div class="srow" style="justify-content:center;border:none;margin-top:6px"><div class="tok kr sm">크로</div><div class="nm" style="font-size:13px">크로노스 방어</div>${dice(e.kd,kt)}</div>
+      <div style="text-align:center">${res}<div class="hpm"><i data-to="${e.kHP/e.kMax*100}" data-delay="${rt}" style="width:${(e.kHP+e.dmg)/e.kMax*100}%;background:#e04040"></i></div><div class="sub">크로노스 체력 ${e.kHP+e.dmg} → ${e.kHP}</div></div>
+      <h2 style="margin:12px 0 2px">크로노스의 반격</h2>${cr}
+      ${e.killed?`<div class="verdict" style="color:var(--titan);font-size:18px" ${later(ct+200)}>크로노스가 쓰러졌습니다! 왕좌가 비었습니다.</div>`:''}`}
+  if(e.k==='throne'){let t=0;const top=Math.max(...e.parts.map(x=>x.v)),keep=e.parts.find(x=>x.win);
+    const rows=e.parts.map(x=>{const r=`<div class="srow${x.win?' win':''}">${tok(x,'sm')}<div class="nm" style="font-size:13px;min-width:70px">${esc(x.n)}</div>${dice(x.dice,t)}<span class="r">${x.v}</span></div>`;t+=x.dice.length*DSTEP;return r}).join('');
+    return `<div class="fxh">왕좌 쟁탈</div><div class="sub" style="text-align:center;margin-bottom:6px">검과 번개 수가 가장 많은 신만 올림포스에 남습니다</div>${rows}<div class="verdict" ${later(t+400)}>${keep?esc(keep.n)+'만 남고 나머지는 성벽으로 밀려납니다':'동점! 모두 성벽으로 밀려납니다'}</div>`}
+  if(e.k==='ko')return `<div class="fxh">쓰러진 신</div><div class="tools" style="justify-content:center;gap:16px">${e.names.map(x=>`<div class="side hit">${tok(x)}<div class="nm">${esc(x.n)}</div></div>`).join('')}</div><div class="verdict">거처에서 부활하고 다음 라운드를 쉽니다</div>`;
+  return '';
+}
+function fxShow(){
+  if(FI>=FQ.length){fxClose();return}
+  fxc.innerHTML=fxBody(FQ[FI])+`<div class="fxf"><span class="sub">${S.battleRound}라운드 전투 ${FI+1} / ${FQ.length}</span><span class="tools"><button id="fxskip">모두 건너뛰기</button><button id="fxnext" class="pri">${FI+1<FQ.length?'다음 전투':'닫기'}</button></span></div>`;
+  fxc.style.animation='none';void fxc.offsetWidth;fxc.style.animation='';
+  fxc.querySelectorAll('.hpm>i').forEach(b=>setTimeout(()=>{b.style.width=b.dataset.to+'%'},+b.dataset.delay||0));
+  document.getElementById('fxnext').onclick=()=>{FI++;fxShow()};
+  document.getElementById('fxskip').onclick=fxClose;
+  document.getElementById('fxnext').focus();
+  if(ui.auto){let mx=0;fxc.querySelectorAll('[style*="animation-delay"]').forEach(el=>{mx=Math.max(mx,parseFloat(el.style.animationDelay)||0)});
+    clearTimeout(AT);AT=setTimeout(()=>{FI++;fxShow()},(mx+1500)/spd())}
+}
+function fxOpen(list){FQ=list||[];FI=0;if(!FQ.length)return;fx.classList.add('show');fxShow()}
+function fxClose(){fx.classList.remove('show');FQ=[];if(ui.auto){clearTimeout(AT);AT=setTimeout(autoStep,700/spd())}}
+fx.addEventListener('click',e=>{if(e.target===fx){FI++;fxShow()}});
+document.addEventListener('keydown',e=>{if(!fx.classList.contains('show'))return;
+  if(e.key==='Escape'){fxClose();e.stopImmediatePropagation()}
+  else if(e.key==='ArrowRight'){FI++;fxShow()}});
+function render(){renderMap();renderPanel();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+// ---------- 이벤트 ----------
+svg.addEventListener('click',e=>{const t=e.target.closest('[data-p]');if(!t)return;onHex(+t.dataset.p);render()});
+panel.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,g=ui.active;
+  if(a==='pl')ui.active=+t.dataset.g;
+  else if(a==='ac'){const o=S.orders[g]=S.orders[g]||{dst:null,act:'none',target:null};o.act=t.dataset.a;o.target=null}
+  else if(a==='lv'){const h=S.heroes[g],k=t.dataset.k;if(h.pend>0&&h.st[k]<STATCAP){h.pend--;h.st[k]++;if(k==='hp')h.hp+=2}}
+  render()});
+document.getElementById('resolve').onclick=()=>{resolveRound();render();fxOpen(S.battles)};
+document.getElementById('auto').onclick=()=>setAuto(!ui.auto);
+document.getElementById('undo').onclick=()=>{if(ui.auto)setAuto(false);if(!H.length)return;S=JSON.parse(H.pop());render()};
+document.getElementById('secret').onchange=e=>{ui.secret=e.target.checked;render()};
+const modal=document.getElementById('modal'),np=document.getElementById('np');
+np.innerHTML=Array.from({length:12},(_,i)=>i+2).map(n=>`<option value="${n}"${n===13?' selected':''}>${n}명</option>`).join('');
+document.getElementById('newg').onclick=()=>modal.classList.add('show');
+document.getElementById('mcancel').onclick=()=>modal.classList.remove('show');
+document.getElementById('mstart').onclick=()=>{setAuto(false);newGame(+np.value);modal.classList.remove('show');render()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('show')});
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.heroes&&s.players){S=s;ui.active=S.players[0]}}catch(e){}
+if(!S)newGame(13);
+render();
+window.__oc={fxOpen,aiOrders,setAuto,get S(){return S},P,NB,CENTER,reach,resolveRound,newGame,actsFor,nearTargets,onHex,render,hexDist};
+}
+</script>
+</body>
+</html>

@@ -143,17 +143,17 @@ details{font-size:13px;line-height:1.65}summary{cursor:pointer;font-weight:700;c
 const ST=[['atk','전투'],['hp','체력'],['wis','지혜'],['div','신성']];
 // 울림포스 멤버 (2026.11.29 기준 11명) — 별명의 그리스 신으로 배정
 const GODS=[
-{n:'제울스',m:'울산큰고래',god:'제우스',s:'제울',c:'#f2c230',b:{atk:1,div:1}},
-{n:'아프로도페',m:'도페',god:'아프로디테',s:'도페',c:'#f06aa8',b:{div:2}},
-{n:'아테라율',m:'라율',god:'아테나',s:'라율',c:'#8fa3b0',b:{atk:1,wis:1}},
-{n:'묵아레스',m:'묵아',god:'아레스',s:'묵아',c:'#d0342c',b:{atk:2}},
-{n:'아르테미스정',m:'미스정',god:'아르테미스',s:'미정',c:'#1fa38a',b:{atk:1,hp:1}},
-{n:'멘헤라공',m:'서라0',god:'헤라',s:'서라',c:'#b07cc6',b:{hp:1,div:1}},
-{n:'포세르키돈',m:'셀키',god:'포세이돈',s:'셀키',c:'#1e5fd0',b:{hp:2}},
-{n:'엔쥬니소스',m:'엔쥬',god:'디오니소스',s:'엔쥬',c:'#6b2c91',b:{hp:1,div:1}},
-{n:'유폴론',m:'유리에',god:'아폴론',s:'유리',c:'#f28c28',b:{wis:1,div:1}},
-{n:'써파이스토스',m:'이써연',god:'헤파이스토스',s:'써연',c:'#8a5a3c',b:{hp:1,atk:1}},
-{n:'채메테르',m:'채하나',god:'데메테르',s:'채하',c:'#6fae3a',b:{hp:1,wis:1}}];
+{n:'제울스',k:'ulsanbigwhale',m:'울산큰고래',god:'제우스',s:'제울',c:'#f2c230',b:{atk:1,div:1}},
+{n:'아프로도페',k:'dope',m:'도페',god:'아프로디테',s:'도페',c:'#f06aa8',b:{div:2}},
+{n:'아테라율',k:'layule',m:'라율',god:'아테나',s:'라율',c:'#8fa3b0',b:{atk:1,wis:1}},
+{n:'묵아레스',k:'muka',m:'묵아',god:'아레스',s:'묵아',c:'#d0342c',b:{atk:2}},
+{n:'아르테미스정',k:'missjeong',m:'미스정',god:'아르테미스',s:'미정',c:'#1fa38a',b:{atk:1,hp:1}},
+{n:'멘헤라공',k:'seora0',m:'서라0',god:'헤라',s:'서라',c:'#b07cc6',b:{hp:1,div:1}},
+{n:'포세르키돈',k:'sellkey',m:'셀키',god:'포세이돈',s:'셀키',c:'#1e5fd0',b:{hp:2}},
+{n:'엔쥬니소스',k:'enjuu',m:'엔쥬',god:'디오니소스',s:'엔쥬',c:'#6b2c91',b:{hp:1,div:1}},
+{n:'유폴론',k:'yurie',m:'유리에',god:'아폴론',s:'유리',c:'#f28c28',b:{wis:1,div:1}},
+{n:'써파이스토스',k:'leesseoyeon',m:'이써연',god:'헤파이스토스',s:'써연',c:'#8a5a3c',b:{hp:1,atk:1}},
+{n:'채메테르',k:'chaehana',m:'채하나',god:'데메테르',s:'채하',c:'#6fae3a',b:{hp:1,wis:1}}];
 const NG=GODS.length;
 const N=g=>GODS[g].n;
 const MAXAW=15,MOVE=2,MATK=3,MHP=4,STATCAP=9,BARRIER=8;
@@ -556,6 +556,9 @@ function render(){renderMap();renderPanel();try{localStorage.setItem(KEY,JSON.st
 
 // ---------- 3D 보기 (three.js) ----------
 const V3={ok:false};
+// 캐릭터 이미지: assets/characters/<k>.png (없으면 카드 기본 그림)
+const CHARIMG={};
+GODS.forEach((G,g)=>{const im=new Image();im.onload=()=>{CHARIMG[g]=im;V3.refreshCard&&V3.refreshCard(g)};im.src=`assets/characters/${G.k}.png`});
 const H3={plain:8,forest:9,trial:9,shrine:10,seal:9,home:11,wall:14,olympus:26,mount:12};
 const C3={plain:0xb7bf7c,forest:0x86a862,trial:0xc99470,shrine:0xe7e2d0,seal:0xa197d4,home:0xd9d3bf,wall:0x9a8a78,olympus:0xebe0c0,mount:0x8f897e};
 function init3D(){
@@ -609,9 +612,32 @@ function init3D(){
     const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;const sp=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,transparent:true}));
     sp.scale.set(w/5,96/5,1);sp.renderOrder=10;return sp}
   function setLabel(o,sp,y){if(o.userData.lab){o.remove(o.userData.lab);o.userData.lab.material.map.dispose();o.userData.lab.material.dispose()}sp.position.y=y;o.add(sp);o.userData.lab=sp}
-  function heroMesh(g){const c=GODS[g].c,grp=new T.Group(),m=mat(c,{roughness:.45,transparent:true});
-    add(grp,new T.CylinderGeometry(7,8,3,16),mat(0x2a2a2a),0,1.5,0);add(grp,new T.CylinderGeometry(4,6.5,13,16),m,0,9.5,0);add(grp,new T.SphereGeometry(5,16,12),m,0,20.5,0);
-    grp.userData.m=m;scene.add(grp);return grp}
+  // 스탠디(받침대에 카드를 끼워 세운 말). 카드 앞면 = 캐릭터 이미지(assets/characters/<k>.png), 없으면 기본 그림
+  const CW=22,CH=31;
+  function cardCanvas(g){const c=document.createElement('canvas');c.width=256;c.height=360;drawCard(c,g);return c}
+  function drawCard(c,g){const x=c.getContext('2d'),G=GODS[g],W=c.width,Hh=c.height,img=CHARIMG[g];
+    x.fillStyle=G.c;x.fillRect(0,0,W,Hh);x.fillStyle='#fbf7ec';rr(x,10,10,W-20,Hh-20,14);x.fill();
+    const ix=18,iy=18,iw=W-36,ih=Hh-96;x.save();rr(x,ix,iy,iw,ih,10);x.clip();
+    if(img){const s=Math.max(iw/img.width,ih/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,ix+(iw-w)/2,iy+(ih-h)*.15,w,h)}
+    else{const gr=x.createRadialGradient(W/2,iy+ih*.42,10,W/2,iy+ih*.5,ih*.75);gr.addColorStop(0,'#ffffff');gr.addColorStop(1,G.c);x.fillStyle=gr;x.fillRect(ix,iy,iw,ih);
+      x.fillStyle='rgba(0,0,0,.18)';x.beginPath();x.arc(W/2,iy+ih*.38,38,0,7);x.fill();x.beginPath();x.ellipse(W/2,iy+ih*.92,72,64,0,Math.PI,0);x.fill();
+      x.fillStyle=tc(G.c);x.font='700 26px "Noto Sans KR",sans-serif';x.textAlign='center';x.fillText(G.god,W/2,iy+34)}
+    x.restore();x.strokeStyle=G.c;x.lineWidth=4;rr(x,ix,iy,iw,ih,10);x.stroke();
+    x.fillStyle=G.c;rr(x,18,Hh-72,W-36,54,10);x.fill();x.fillStyle=tc(G.c);x.textAlign='center';x.textBaseline='middle';
+    x.font='700 30px "Noto Sans KR",sans-serif';x.fillText(G.n,W/2,Hh-52,W-50);x.font='500 17px "Noto Sans KR",sans-serif';x.fillText(G.m,W/2,Hh-28,W-50)}
+  function backCanvas(g){const c=document.createElement('canvas');c.width=128;c.height=180;const x=c.getContext('2d'),G=GODS[g];
+    x.fillStyle='#22262a';x.fillRect(0,0,128,180);x.strokeStyle=G.c;x.lineWidth=6;rr(x,8,8,112,164,10);x.stroke();
+    x.fillStyle=G.c;x.font='700 17px "Gowun Batang",serif';x.textAlign='center';x.fillText('ULLIMPOSS',64,96);return c}
+  function heroMesh(g){const c=GODS[g].c,grp=new T.Group(),card=new T.Group();grp.add(card);
+    add(grp,new T.CylinderGeometry(9,10,3.5,28),mat(0x2b2b2b,{roughness:.6}),0,1.75,0);
+    add(grp,new T.TorusGeometry(9.3,.9,8,28),mat(c),0,3.4,0).rotation.x=Math.PI/2;
+    add(card,new T.BoxGeometry(CW+3,3,3.4),mat(0x1d1d1d),0,4.6,0);        // 카드 꽂는 홈
+    const ft=new T.CanvasTexture(cardCanvas(g));ft.encoding=T.sRGBEncoding;ft.anisotropy=4;
+    const bt=new T.CanvasTexture(backCanvas(g));bt.encoding=T.sRGBEncoding;
+    const edge=mat(c),front=new T.MeshStandardMaterial({map:ft,roughness:.55,transparent:true}),back=new T.MeshStandardMaterial({map:bt,roughness:.6,transparent:true});
+    const cm=add(card,new T.BoxGeometry(CW,CH,.8),[edge,edge,edge,edge,front,back],0,3.6+CH/2,0);
+    grp.userData.m=[front,back,edge];grp.userData.card=card;grp.userData.ft=ft;grp.userData.cm=cm;scene.add(grp);return grp}
+  V3.refreshCard=g=>{const h=heroes[g];if(!h)return;drawCard(h.userData.ft.image,g);h.userData.ft.needsUpdate=true};
   function minionMesh(){const grp=new T.Group(),m=mat(0x7a1f1f,{roughness:.5});add(grp,new T.ConeGeometry(6.5,16,6),m,0,8,0);add(grp,new T.OctahedronGeometry(3.5),mat(0x2a0a0a),0,18,0);scene.add(grp);return grp}
   function clear(gr){while(gr.children.length){const o=gr.children.pop();o.geometry&&o.geometry.dispose();o.material&&o.material.dispose()}}
   function goTo(o,tgt){const u=o.userData;if(!u.t){o.position.copy(tgt);u.from=tgt.clone();u.t=tgt;u.t0=0;return}
@@ -637,8 +663,8 @@ function init3D(){
     Object.entries(by).forEach(([pid,gs])=>gs.forEach((g,i)=>{const o=gs.length===1?[0,0]:OFF[(i+1)%OFF.length];
       const h=heroes[g]||(heroes[g]=heroMesh(g)),tgt=V(+pid,o[0]*1.1,o[1]*1.1);hpos[g]=tgt;
       goTo(h,tgt);h.userData.pid=+pid;
-      const x=S.heroes[g],st=x.stun===S.round;h.userData.m.opacity=st?.4:1;
-      const key=[x.hp,maxHP(x),g===act,st].join();if(h.userData.key!==key){h.userData.key=key;setLabel(h,label(N(g)+(st?' (휴식)':''),GODS[g].c,x.hp,maxHP(x),g===act),40)}
+      const x=S.heroes[g],st=x.stun===S.round;h.userData.m.forEach(m=>m.opacity=st?.45:1);h.userData.cm.rotation.x=st?-.5:0;
+      const key=[x.hp,maxHP(x),g===act,st].join();if(h.userData.key!==key){h.userData.key=key;setLabel(h,label(N(g)+(st?' (휴식)':''),GODS[g].c,x.hp,maxHP(x),g===act),45)}
       if(g===act)ring(tgt,0xffe066,10.5)}));
     if(S.throne&&hpos[S.throne.g])ring(hpos[S.throne.g],0xd4a52a,14);
     // 하수인
@@ -658,6 +684,7 @@ function init3D(){
   }
   const clock=new T.Clock();
   (function loop(){requestAnimationFrame(loop);if(document.getElementById('view3d').style.display==='none')return;const t=clock.getElapsedTime();ctl.update();
+    Object.values(heroes).forEach(h=>{const a=Math.atan2(cam.position.x-h.position.x,cam.position.z-h.position.z);h.userData.card.rotation.y=a});
     const now=performance.now();
     [heroes,minions].forEach(set=>Object.values(set).forEach(h=>{const u=h.userData;if(!u.t)return;
       const k=Math.min(1,(now-u.t0)/650),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;   // 이동 애니메이션: 부드럽게 미끄러지며 살짝 점프

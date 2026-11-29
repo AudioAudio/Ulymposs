@@ -610,10 +610,10 @@ function init3D(){
     x.fillStyle='#fff';x.font='700 30px "Noto Sans KR",sans-serif';x.textBaseline='middle';x.fillText(text,54,36,w-66);
     if(hp!=null){x.fillStyle='#333';x.fillRect(22,66,w-44,11);x.fillStyle='#5fcf6a';x.fillRect(22,66,(w-44)*Math.max(0,Math.min(1,hp/mx)),11)}
     const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;const sp=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,transparent:true}));
-    sp.scale.set(w/5,96/5,1);sp.renderOrder=10;return sp}
+    sp.scale.set(w/6.2,96/6.2,1);sp.renderOrder=10;return sp}
   function setLabel(o,sp,y){if(o.userData.lab){o.remove(o.userData.lab);o.userData.lab.material.map.dispose();o.userData.lab.material.dispose()}sp.position.y=y;o.add(sp);o.userData.lab=sp}
   // 스탠디(받침대에 카드를 끼워 세운 말). 카드 앞면 = 캐릭터 이미지(assets/characters/<k>.png), 없으면 기본 그림
-  const CW=22,CH=31;
+  const CW=26,CH=36;
   function cardCanvas(g){const c=document.createElement('canvas');c.width=256;c.height=360;drawCard(c,g);return c}
   function drawCard(c,g){const x=c.getContext('2d'),G=GODS[g],W=c.width,Hh=c.height,img=CHARIMG[g];
     x.fillStyle=G.c;x.fillRect(0,0,W,Hh);x.fillStyle='#fbf7ec';rr(x,10,10,W-20,Hh-20,14);x.fill();
@@ -629,8 +629,8 @@ function init3D(){
     x.fillStyle='#22262a';x.fillRect(0,0,128,180);x.strokeStyle=G.c;x.lineWidth=6;rr(x,8,8,112,164,10);x.stroke();
     x.fillStyle=G.c;x.font='700 17px "Gowun Batang",serif';x.textAlign='center';x.fillText('ULLIMPOSS',64,96);return c}
   function heroMesh(g){const c=GODS[g].c,grp=new T.Group(),card=new T.Group();grp.add(card);
-    add(grp,new T.CylinderGeometry(9,10,3.5,28),mat(0x2b2b2b,{roughness:.6}),0,1.75,0);
-    add(grp,new T.TorusGeometry(9.3,.9,8,28),mat(c),0,3.4,0).rotation.x=Math.PI/2;
+    add(grp,new T.CylinderGeometry(11,12,3.5,28),mat(0x2b2b2b,{roughness:.6}),0,1.75,0);
+    add(grp,new T.TorusGeometry(11.3,.9,8,28),mat(c),0,3.4,0).rotation.x=Math.PI/2;
     add(card,new T.BoxGeometry(CW+3,3,3.4),mat(0x1d1d1d),0,4.6,0);        // 카드 꽂는 홈
     const ft=new T.CanvasTexture(cardCanvas(g));ft.encoding=T.sRGBEncoding;ft.anisotropy=4;
     const bt=new T.CanvasTexture(backCanvas(g));bt.encoding=T.sRGBEncoding;
@@ -664,7 +664,7 @@ function init3D(){
       const h=heroes[g]||(heroes[g]=heroMesh(g)),tgt=V(+pid,o[0]*1.1,o[1]*1.1);hpos[g]=tgt;
       goTo(h,tgt);h.userData.pid=+pid;
       const x=S.heroes[g],st=x.stun===S.round;h.userData.m.forEach(m=>m.opacity=st?.45:1);h.userData.cm.rotation.x=st?-.5:0;
-      const key=[x.hp,maxHP(x),g===act,st].join();if(h.userData.key!==key){h.userData.key=key;setLabel(h,label(N(g)+(st?' (휴식)':''),GODS[g].c,x.hp,maxHP(x),g===act),45)}
+      const key=[x.hp,maxHP(x),g===act,st].join();if(h.userData.key!==key){h.userData.key=key;setLabel(h,label(N(g)+(st?' (휴식)':''),GODS[g].c,x.hp,maxHP(x),g===act),3.6+CH+9)}
       if(g===act)ring(tgt,0xffe066,10.5)}));
     if(S.throne&&hpos[S.throne.g])ring(hpos[S.throne.g],0xd4a52a,14);
     // 하수인

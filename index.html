@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>올림포스 쟁탈전</title>
+<title>울림포스 쟁탈전</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 보드게임 테이블 위 규칙이 또렷한 전략 도구
-   IDEA: 크로노스가 잠든 올림포스를 13신의 거처가 둘러싼 헥스 판
+   IDEA: 크로노스가 잠든 올림포스를 울림포스 11신의 거처가 둘러싼 헥스 판
    PICTURE: 헥스 맵 자체 — 지형, 영웅 말, 하수인, 중앙의 크로노스
    COLOUR and TYPE: 올리브 대지 + 대리석 + 티탄의 검붉은색 / Gowun Batang 제목, Noto Sans KR 본문
    LAYOUT: 왼쪽 맵, 오른쪽 영웅 패널과 판정 기록, 좁은 화면은 세로로 */
@@ -107,7 +107,7 @@ details{font-size:13px;line-height:1.65}summary{cursor:pointer;font-weight:700;c
 </head>
 <body>
 <header>
-  <h1>올림포스 쟁탈전</h1>
+  <h1>울림포스 쟁탈전</h1>
   <span class="phase" id="phase"></span>
   <span class="meter" id="meters"></span>
   <span class="sp"></span>
@@ -133,12 +133,20 @@ details{font-size:13px;line-height:1.65}summary{cursor:pointer;font-weight:700;c
 {
 // ---------- 신과 능력치 ----------
 const ST=[['atk','전투'],['hp','체력'],['wis','지혜'],['div','신성']];
+// 울림포스 멤버 (2026.11.29 기준 11명) — 별명의 그리스 신으로 배정
 const GODS=[
-{n:'제우스',s:'제우',c:'#f2c230',b:{atk:1,div:1}},{n:'헤라',s:'헤라',c:'#b07cc6',b:{hp:1,div:1}},{n:'포세이돈',s:'포세',c:'#1e5fd0',b:{hp:2}},
-{n:'데메테르',s:'데메',c:'#6fae3a',b:{hp:1,wis:1}},{n:'아테나',s:'아테',c:'#8fa3b0',b:{atk:1,wis:1}},{n:'아폴론',s:'아폴',c:'#f28c28',b:{wis:1,div:1}},
-{n:'아르테미스',s:'아르',c:'#1fa38a',b:{atk:1,hp:1}},{n:'아레스',s:'아레',c:'#d0342c',b:{atk:2}},{n:'아프로디테',s:'아프',c:'#f06aa8',b:{div:2}},
-{n:'헤파이스토스',s:'헤파',c:'#8a5a3c',b:{hp:1,atk:1}},{n:'헤르메스',s:'헤르',c:'#5bc8e8',b:{wis:2}},{n:'디오니소스',s:'디오',c:'#6b2c91',b:{hp:1,div:1}},
-{n:'하데스',s:'하데',c:'#2f2f3a',b:{atk:1,div:1}}];
+{n:'제울스',m:'울산큰고래',god:'제우스',s:'제울',c:'#f2c230',b:{atk:1,div:1}},
+{n:'아프로도페',m:'도페',god:'아프로디테',s:'도페',c:'#f06aa8',b:{div:2}},
+{n:'아테라율',m:'라율',god:'아테나',s:'라율',c:'#8fa3b0',b:{atk:1,wis:1}},
+{n:'묵아레스',m:'묵아',god:'아레스',s:'묵아',c:'#d0342c',b:{atk:2}},
+{n:'아르테미스정',m:'미스정',god:'아르테미스',s:'미정',c:'#1fa38a',b:{atk:1,hp:1}},
+{n:'멘헤라공',m:'서라0',god:'헤라',s:'서라',c:'#b07cc6',b:{hp:1,div:1}},
+{n:'포세르키돈',m:'셀키',god:'포세이돈',s:'셀키',c:'#1e5fd0',b:{hp:2}},
+{n:'엔쥬니소스',m:'엔쥬',god:'디오니소스',s:'엔쥬',c:'#6b2c91',b:{hp:1,div:1}},
+{n:'유폴론',m:'유리에',god:'아폴론',s:'유리',c:'#f28c28',b:{wis:1,div:1}},
+{n:'써파이스토스',m:'이써연',god:'헤파이스토스',s:'써연',c:'#8a5a3c',b:{hp:1,atk:1}},
+{n:'채메테르',m:'채하나',god:'데메테르',s:'채하',c:'#6fae3a',b:{hp:1,wis:1}}];
+const NG=GODS.length;
 const N=g=>GODS[g].n;
 const MAXAW=15,MOVE=2,MATK=3,MHP=4,STATCAP=9,BARRIER=8;
 const kdef=()=>3+Math.floor(S.aw/4);
@@ -146,7 +154,7 @@ const katk=()=>3+Math.floor(S.aw/3)+(S.aw>=MAXAW?3:0);
 const need=l=>4+2*l;
 
 // ---------- 맵 생성 (반지름 6 헥스) ----------
-const SQ3=Math.sqrt(3),SZ=28,R=6,STEP=2*Math.PI/13;
+const SQ3=Math.sqrt(3),SZ=28,R=6,STEP=2*Math.PI/NG;
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
 const P=[],KI={};
 for(let q=-R;q<=R;q++)for(let r=Math.max(-R,-q-R);r<=Math.min(R,-q+R);r++){
@@ -167,7 +175,7 @@ function buildMap(seed){
   P.forEach(p=>{p.t='plain';p.name='';p.home=null});
   P[CENTER].t='olympus';P[CENTER].name='올림포스';
   ringS(1).forEach(p=>p.t='wall');
-  for(let g=0;g<13;g++){const h=ringS(6).sort((a,b)=>angD(a.a,g*STEP)-angD(b.a,g*STEP))[0];h.t='home';h.home=g;h.name=N(g)+'의 거처'}
+  for(let g=0;g<NG;g++){const h=ringS(6).sort((a,b)=>angD(a.a,g*STEP)-angD(b.a,g*STEP))[0];h.t='home';h.home=g;h.name=N(g)+'의 거처'}
   let si=0,ti=0,hi=0;
   ringS(2).forEach((p,i)=>{if(i%4===0){p.t='seal';p.name=SEALS[si++]}});
   ringS(3).forEach((p,i)=>{if(i%3===1){p.t='trial';p.name=TRIALS[ti++]}});
@@ -192,12 +200,12 @@ function fight(an,dn,defSh){const a=roll(an),d=roll(dn),ac=cnt(a),dc=cnt(d);
   return {a,d,toDef:Math.max(0,ac.sw-dc.sh-defSh)+ac.lt,toAtt:Math.max(0,dc.sw-ac.sh)+dc.lt}}
 
 // ---------- 상태 ----------
-const KEY='olympus-clash-v1';
+const KEY='ullimposs-clash-v1';
 let S=null,H=[];
 const ui={active:null,secret:false};
 const maxHP=h=>h.st.hp*2;
 function newGame(n){
-  const players=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*13/n)%13))].sort((a,b)=>a-b);
+  const players=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*NG/n)%NG))].sort((a,b)=>a-b);
   const heroes={};
   players.forEach(g=>{const st={atk:3,hp:3,wis:3,div:3};Object.entries(GODS[g].b).forEach(([k,v])=>st[k]+=v);
     const home=P.find(p=>p.home===g).id;heroes[g]={pos:home,home,st,hp:st.hp*2,xp:0,lvl:1,pend:0,fame:0,bless:0,stun:0}});
@@ -419,9 +427,9 @@ function renderPanel(){
   document.getElementById('resolve').disabled=S.winner!=null;document.getElementById('undo').disabled=!H.length;
   const g=ui.active,HE=S.heroes;let h='';
   if(S.winner!=null)h+=`<div class="banner">${N(S.winner)} 최종 승리 — ${S.round-1}라운드</div>`;
-  h+=`<section><h2>신 선택</h2><div class="chips">${S.players.map(k=>{const o=S.orders[k],done=o&&(o.dst!=null||o.act!=='none');return `<button class="chip${k===g?' act':''}" data-act="pl" data-g="${k}"><span class="dot" style="background:${GODS[k].c}"></span>${N(k)}${done?' <span class="ck">✓</span>':''}<span class="m">${HE[k].stun===S.round?'휴식 중':`Lv${HE[k].lvl} · ${HE[k].hp}/${maxHP(HE[k])}`}</span></button>`}).join('')}</div></section>`;
+  h+=`<section><h2>신 선택</h2><div class="chips">${S.players.map(k=>{const o=S.orders[k],done=o&&(o.dst!=null||o.act!=='none');return `<button class="chip${k===g?' act':''}" data-act="pl" data-g="${k}" title="${esc(GODS[k].m+' · '+GODS[k].god)}"><span class="dot" style="background:${GODS[k].c}"></span>${N(k)}${done?' <span class="ck">✓</span>':''}<span class="m">${HE[k].stun===S.round?'휴식 중':`Lv${HE[k].lvl} · ${HE[k].hp}/${maxHP(HE[k])}`}</span></button>`}).join('')}</div></section>`;
   if(g!=null){const x=HE[g],o=S.orders[g]||{act:'none',target:null},av=actsFor(g),d=destOf(g);
-    h+=`<section class="card"><h3><span class="dot" style="background:${GODS[g].c}"></span>${N(g)} <span style="font:500 13px 'Noto Sans KR';color:var(--muted)">레벨 ${x.lvl}</span></h3>
+    h+=`<section class="card"><h3><span class="dot" style="background:${GODS[g].c}"></span>${N(g)} <span style="font:500 13px 'Noto Sans KR';color:var(--muted)">${esc(GODS[g].m)} · ${esc(GODS[g].god)} · 레벨 ${x.lvl}</span></h3>
     <div class="hpbar"><i style="width:${x.hp/maxHP(x)*100}%"></i></div>
     <div class="row"><span>체력 <b>${x.hp}/${maxHP(x)}</b></span><span>경험 <b>${x.xp}/${need(x.lvl)}</b></span><span>명성 <b>${x.fame}</b></span>${x.bless?`<span>축복 <b>${x.bless}</b></span>`:''}<span>위치 <b>${esc(P[x.pos].name)}</b></span></div>
     <div class="stats">${ST.map(([k,l])=>`<div class="stat"><b>${x.st[k]}</b><span>${l}</span>${x.pend>0&&x.st[k]<STATCAP?`<button data-act="lv" data-k="${k}">+1</button>`:''}</div>`).join('')}</div>
@@ -438,7 +446,7 @@ function renderPanel(){
   }
   h+=`<section><h2>공개 기록</h2><div class="log">${S.log.map(l=>`<div class="${l.c}">${l.h}</div>`).join('')}</div></section>`;
   const rows=[...S.players].sort((a,b)=>HE[b].fame-HE[a].fame||HE[b].lvl-HE[a].lvl);
-  h+=`<section><h2>명성 순위</h2><table><thead><tr><th>신</th><th class="n">명성</th><th class="n">Lv</th><th class="n">전·체·지·신</th></tr></thead><tbody>${rows.map(k=>`<tr><td><span class="dot" style="background:${GODS[k].c};vertical-align:-2px"></span> ${N(k)}</td><td class="n">${HE[k].fame}</td><td class="n">${HE[k].lvl}</td><td class="n">${ST.map(([s])=>HE[k].st[s]).join('·')}</td></tr>`).join('')}</tbody></table></section>`;
+  h+=`<section><h2>명성 순위</h2><table><thead><tr><th>신</th><th class="n">명성</th><th class="n">Lv</th><th class="n">전·체·지·신</th></tr></thead><tbody>${rows.map(k=>`<tr><td><span class="dot" style="background:${GODS[k].c};vertical-align:-2px"></span> ${N(k)} <span style="color:var(--muted);font-size:12px">${esc(GODS[k].m)}</span></td><td class="n">${HE[k].fame}</td><td class="n">${HE[k].lvl}</td><td class="n">${ST.map(([s])=>HE[k].st[s]).join('·')}</td></tr>`).join('')}</tbody></table></section>`;
   h+=`<section><details><summary>규칙 요약</summary><ul>
   <li>모든 신이 <b>이동(최대 ${MOVE}칸) + 행동 1개</b>를 비밀리에 정하고, 라운드 공개로 동시에 처리합니다. 처리 순서는 이동 → 각성 → 하수인 이동 → 전투 → 행동입니다.</li>
   <li><b>능력치</b>: 전투 = 전투 주사위 수, 체력 × 2 = 최대 체력, 지혜 = 탐색 주사위, 신성 = 기도 회복량과 봉인 주사위.</li>
@@ -549,13 +557,13 @@ document.getElementById('auto').onclick=()=>setAuto(!ui.auto);
 document.getElementById('undo').onclick=()=>{if(ui.auto)setAuto(false);if(!H.length)return;S=JSON.parse(H.pop());render()};
 document.getElementById('secret').onchange=e=>{ui.secret=e.target.checked;render()};
 const modal=document.getElementById('modal'),np=document.getElementById('np');
-np.innerHTML=Array.from({length:12},(_,i)=>i+2).map(n=>`<option value="${n}"${n===13?' selected':''}>${n}명</option>`).join('');
+np.innerHTML=Array.from({length:NG-1},(_,i)=>i+2).map(n=>`<option value="${n}"${n===NG?' selected':''}>${n}명</option>`).join('');
 document.getElementById('newg').onclick=()=>modal.classList.add('show');
 document.getElementById('mcancel').onclick=()=>modal.classList.remove('show');
 document.getElementById('mstart').onclick=()=>{setAuto(false);newGame(+np.value);modal.classList.remove('show');render()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('show')});
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.heroes&&s.players){S=s;ui.active=S.players[0]}}catch(e){}
-if(!S)newGame(13);
+if(!S)newGame(NG);
 render();
 window.__oc={fxOpen,aiOrders,setAuto,get S(){return S},P,NB,CENTER,reach,resolveRound,newGame,actsFor,nearTargets,onHex,render,hexDist};
 }

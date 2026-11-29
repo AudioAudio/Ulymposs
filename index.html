@@ -125,7 +125,7 @@ details{font-size:13px;line-height:1.65}summary{cursor:pointer;font-weight:700;c
 <main>
   <div id="mapWrap"><svg id="map" aria-label="게임 맵"></svg>
     <div id="view3d" aria-label="3D 게임 맵"><div id="tip3d"></div><div class="v3hint">드래그 회전 · 우클릭 드래그 이동 · 휠 확대/축소</div></div>
-    <div class="mapui"><button id="vtog">2D 보기</button><button id="v3home">시점 초기화</button></div></div>
+    <div class="mapui"><button id="vtog">2D 보기</button><button id="v3home">시점 초기화</button><button id="v3in" aria-label="확대">＋</button><button id="v3out" aria-label="축소">－</button></div></div>
   <aside id="panel"></aside>
 </main>
 <div class="fx" id="fx" role="dialog" aria-modal="true" aria-label="전투 결과"><div class="fxc" id="fxc"></div></div>
@@ -709,10 +709,13 @@ function init3D(){
     tip.textContent=`${p.name} — ${TDESC[p.t]}${who.length?' · '+who.join(', '):''}${mn?' · 하수인':''}${(S.cd[pid]||0)>S.round?` · 재사용까지 ${S.cd[pid]-S.round}라운드`:''}`;
     const r=wrap.getBoundingClientRect();tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+14,r.width-260)+'px';tip.style.top=(e.clientY-r.top+14)+'px'});
   ren.domElement.addEventListener('pointerleave',()=>tip.style.display='none');
-  V3.update=update;V3.home=home;return true;
+  V3.update=update;V3.home=home;
+  V3.zoom=f=>{const d=cam.position.clone().sub(ctl.target).multiplyScalar(f),L=d.length();if(L<ctl.minDistance||L>ctl.maxDistance)return;cam.position.copy(ctl.target).add(d);ctl.update()};
+  V3.focus=pid=>{const t=new T.Vector3(P[pid].x,top[pid],P[pid].y),off=cam.position.clone().sub(ctl.target);ctl.target.copy(t);cam.position.copy(t).add(off);ctl.update()};
+  window.__v3={cam,ctl,heroes,scene};return true;
 }
 function setView(v){ui.view=v;const on=v==='3d'&&V3.ok;document.getElementById('view3d').style.display=on?'block':'none';svg.style.display=on?'none':'block';
-  document.getElementById('vtog').textContent=on?'2D 보기':'3D 보기';document.getElementById('v3home').style.display=on?'':'none';
+  document.getElementById('vtog').textContent=on?'2D 보기':'3D 보기';document.getElementById('v3home').style.display=on?'':'none';['v3in','v3out'].forEach(id=>document.getElementById(id).style.display=on?'':'none');
   try{localStorage.setItem(KEY+'-view',v)}catch(e){}render()}
 
 // ---------- 이벤트 ----------
@@ -735,6 +738,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remo
 V3.ok=init3D();
 document.getElementById('vtog').onclick=()=>setView(ui.view==='3d'?'2d':'3d');
 document.getElementById('v3home').onclick=()=>V3.home&&V3.home();
+document.getElementById('v3in').onclick=()=>V3.zoom&&V3.zoom(.75);
+document.getElementById('v3out').onclick=()=>V3.zoom&&V3.zoom(1/.75);
 if(!V3.ok)document.getElementById('vtog').style.display='none';
 try{const v=localStorage.getItem(KEY+'-view');if(v==='2d')ui.view='2d'}catch(e){}
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.heroes&&s.players){S=s;ui.active=S.players[0]}}catch(e){}

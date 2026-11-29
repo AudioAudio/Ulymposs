@@ -275,7 +275,7 @@ function resolveRound(){
   moveMinions();
   // 4. 전투
   const dmgH={},dmgM={},hitBy={},hitByM={},attacked=new Set(),blessUsed=new Set(),BT=[];
-  const side=(g,A)=>({n:N(g),c:GODS[g].c,s:GODS[g].s,sup:A?A.ss.map(N):[],bl:A?A.bl:false,hp:HE[g].hp,mx:maxHP(HE[g])});
+  const side=(g,A)=>({g,n:N(g),c:GODS[g].c,s:GODS[g].s,sup:A?A.ss.map(N):[],bl:A?A.bl:false,hp:HE[g].hp,mx:maxHP(HE[g])});
   const mside=m=>({n:'티탄 하수인 #'+m.id,c:'#7a1f1f',s:'하수',sup:[],bl:false,hp:m.hp,mx:MHP});
   const add=(o,k,v)=>o[k]=(o[k]||0)+v;
   const sups=g=>live.filter(s=>s!==g&&canAct(s)&&S.orders[s]&&S.orders[s].act==='support'&&S.orders[s].target===g&&hexDist(HE[s].pos,HE[g].pos)<=1);
@@ -323,7 +323,7 @@ function resolveRound(){
     const cr=[...new Set(hitBy[g]||[])].filter(k=>k!==g);cr.forEach(k=>{HE[k].fame+=2;HE[k].xp+=3});
     h.fame=Math.max(0,h.fame-2);h.pos=h.home;h.hp=maxHP(h);h.stun=r+1;
     L.push({c:'big',h:`${N(g)} 쓰러짐 — 거처에서 부활하고 다음 라운드를 쉽니다. 명성 -2${cr.length?', '+cr.map(N).join(', ')+' 명성 +2':''}`})});
-  if(died.size)BT.push({k:'ko',names:[...died].map(g=>({n:N(g),c:GODS[g].c,s:GODS[g].s}))});
+  if(died.size)BT.push({k:'ko',names:[...died].map(g=>({g,n:N(g),c:GODS[g].c,s:GODS[g].s}))});
   // 5. 행동
   const used=[];
   live.forEach(g=>{const h=HE[g],o=S.orders[g];if(!canAct(g)||died.has(g)||!o)return;const p=P[h.pos],cool=(S.cd[h.pos]||0)>r;
@@ -359,7 +359,7 @@ function resolveRound(){
       const sc=on.map(g=>{const d=roll(HE[g].st.atk),c=cnt(d);return {g,d,v:c.sw+c.lt}}),top=Math.max(...sc.map(x=>x.v)),win=sc.filter(x=>x.v===top);
       const keep=win.length===1?win[0].g:null,walls=ringS(1).map(p=>p.id);
       sc.forEach(x=>{if(x.g===keep)return;const h=HE[x.g];h.pos=walls[Math.floor(Math.random()*walls.length)];h.hp=Math.max(1,h.hp-2)});
-      BT.push({k:'throne',parts:sc.map(x=>({n:N(x.g),c:GODS[x.g].c,s:GODS[x.g].s,dice:x.d,v:x.v,win:x.g===keep}))});
+      BT.push({k:'throne',parts:sc.map(x=>({g:x.g,n:N(x.g),c:GODS[x.g].c,s:GODS[x.g].s,dice:x.d,v:x.v,win:x.g===keep}))});
       L.push({c:'big',h:`왕좌 쟁탈 — ${sc.map(x=>`${N(x.g)} ${dh(x.d)}`).join(' / ')} → ${keep!=null?N(keep)+'만 올림포스에 남고 나머지는 성벽으로 밀려납니다 (체력 -2)':'동점이라 모두 성벽으로 밀려납니다 (체력 -2)'}`});
       if(keep!=null){if(S.throne&&S.throne.g===keep&&S.throne.r===r-1){S.winner=keep;L.push({c:'big',h:`${N(keep)}이(가) 올림포스의 왕좌를 지켜냈습니다. 최종 승리!`})}else{S.throne={g:keep,r};L.push({c:'big',h:`${N(keep)}이(가) 왕좌에 앉았습니다. 다음 라운드 끝까지 지키면 승리합니다.`})}}
       else S.throne=null}
@@ -438,7 +438,7 @@ function renderPanel(){
   if(S.winner!=null)h+=`<div class="banner">${N(S.winner)} 최종 승리 — ${S.round-1}라운드</div>`;
   h+=`<section><h2>신 선택</h2><div class="chips">${S.players.map(k=>{const o=S.orders[k],done=o&&(o.dst!=null||o.act!=='none');return `<button class="chip${k===g?' act':''}" data-act="pl" data-g="${k}" title="${esc(GODS[k].m+' · '+GODS[k].god)}"><span class="dot" style="background:${GODS[k].c}"></span>${N(k)}${done?' <span class="ck">✓</span>':''}<span class="m">${HE[k].stun===S.round?'휴식 중':`Lv${HE[k].lvl} · ${HE[k].hp}/${maxHP(HE[k])}`}</span></button>`}).join('')}</div></section>`;
   if(g!=null){const x=HE[g],o=S.orders[g]||{act:'none',target:null},av=actsFor(g),d=destOf(g);
-    h+=`<section class="card"><h3><span class="dot" style="background:${GODS[g].c}"></span>${N(g)} <span style="font:500 13px 'Noto Sans KR';color:var(--muted)">${esc(GODS[g].m)} · ${esc(GODS[g].god)} · 레벨 ${x.lvl}</span></h3>
+    h+=`<section class="card"><h3>${CHARIMG[g]?`<img src="assets/characters/${GODS[g].k}.png" alt="" style="width:44px;height:44px;object-fit:cover;object-position:50% 12%;border-radius:50%;border:2px solid ${GODS[g].c};background:radial-gradient(#fff,${GODS[g].c})">`:`<span class="dot" style="background:${GODS[g].c}"></span>`}${N(g)} <span style="font:500 13px 'Noto Sans KR';color:var(--muted)">${esc(GODS[g].m)} · ${esc(GODS[g].god)} · 레벨 ${x.lvl}</span></h3>
     <div class="hpbar"><i style="width:${x.hp/maxHP(x)*100}%"></i></div>
     <div class="row"><span>체력 <b>${x.hp}/${maxHP(x)}</b></span><span>경험 <b>${x.xp}/${need(x.lvl)}</b></span><span>명성 <b>${x.fame}</b></span>${x.bless?`<span>축복 <b>${x.bless}</b></span>`:''}<span>위치 <b>${esc(P[x.pos].name)}</b></span></div>
     <div class="stats">${ST.map(([k,l])=>`<div class="stat"><b>${x.st[k]}</b><span>${l}</span>${x.pend>0&&x.st[k]<STATCAP?`<button data-act="lv" data-k="${k}">+1</button>`:''}</div>`).join('')}</div>
@@ -509,7 +509,7 @@ function setAuto(on){ui.auto=on;clearTimeout(AT);AT=null;const b=document.getEle
 const fx=document.getElementById('fx'),fxc=document.getElementById('fxc');let FQ=[],FI=0;
 const DSTEP=90;
 const dice=(d,base=0)=>`<div class="dice">${d.map((x,i)=>`<span class="d d${x} roll" style="animation-delay:${base+i*DSTEP}ms">${FACE[x]}</span>`).join('')}</div>`;
-const tok=(x,cls='')=>`<div class="tok ${cls}" style="background:${x.c};color:${tc(x.c)}">${esc(x.s)}</div>`;
+const tok=(x,cls='')=>x.g!=null&&CHARIMG[x.g]?`<div class="tok ${cls}" style="background:radial-gradient(#fff,${x.c});overflow:hidden"><img src="assets/characters/${GODS[x.g].k}.png" alt="" style="width:100%;height:100%;object-fit:cover;object-position:50% 15%"></div>`:`<div class="tok ${cls}" style="background:${x.c};color:${tc(x.c)}">${esc(x.s)}</div>`;
 const later=ms=>`style="animation-delay:${ms}ms"`;
 function hpMeter(x,dmg,delay){const a=Math.max(0,x.hp)/x.mx*100,b=Math.max(0,x.hp-dmg)/x.mx*100;
   return `<div class="hpm"><i data-to="${b}" data-delay="${delay}" style="width:${a}%"></i></div><div class="sub">체력 ${x.hp} → ${Math.max(0,x.hp-dmg)}</div>`}
@@ -558,7 +558,7 @@ function render(){renderMap();renderPanel();try{localStorage.setItem(KEY,JSON.st
 const V3={ok:false};
 // 캐릭터 이미지: assets/characters/<k>.png (없으면 카드 기본 그림)
 const CHARIMG={};
-GODS.forEach((G,g)=>{const im=new Image();im.onload=()=>{CHARIMG[g]=im;V3.refreshCard&&V3.refreshCard(g)};im.src=`assets/characters/${G.k}.png`});
+GODS.forEach((G,g)=>{const im=new Image();im.onload=()=>{CHARIMG[g]=im;V3.refreshCard&&V3.refreshCard(g);if(S)renderPanel()};im.src=`assets/characters/${G.k}.png`});
 const H3={plain:8,forest:9,trial:9,shrine:10,seal:9,home:11,wall:14,olympus:26,mount:12};
 const C3={plain:0xb7bf7c,forest:0x86a862,trial:0xc99470,shrine:0xe7e2d0,seal:0xa197d4,home:0xd9d3bf,wall:0x9a8a78,olympus:0xebe0c0,mount:0x8f897e};
 function init3D(){
@@ -618,7 +618,8 @@ function init3D(){
   function drawCard(c,g){const x=c.getContext('2d'),G=GODS[g],W=c.width,Hh=c.height,img=CHARIMG[g];
     x.fillStyle=G.c;x.fillRect(0,0,W,Hh);x.fillStyle='#fbf7ec';rr(x,10,10,W-20,Hh-20,14);x.fill();
     const ix=18,iy=18,iw=W-36,ih=Hh-96;x.save();rr(x,ix,iy,iw,ih,10);x.clip();
-    if(img){const s=Math.max(iw/img.width,ih/img.height),w=img.width*s,h=img.height*s;x.drawImage(img,ix+(iw-w)/2,iy+(ih-h)*.15,w,h)}
+    if(img){const gr=x.createRadialGradient(W/2,iy+ih*.45,10,W/2,iy+ih*.5,ih*.8);gr.addColorStop(0,'#ffffff');gr.addColorStop(1,G.c);x.fillStyle=gr;x.fillRect(ix,iy,iw,ih);
+      const s=Math.min(iw/img.width,ih/img.height)*1.04,w=img.width*s,h=img.height*s;x.drawImage(img,ix+(iw-w)/2,iy+ih-h,w,h)}
     else{const gr=x.createRadialGradient(W/2,iy+ih*.42,10,W/2,iy+ih*.5,ih*.75);gr.addColorStop(0,'#ffffff');gr.addColorStop(1,G.c);x.fillStyle=gr;x.fillRect(ix,iy,iw,ih);
       x.fillStyle='rgba(0,0,0,.18)';x.beginPath();x.arc(W/2,iy+ih*.38,38,0,7);x.fill();x.beginPath();x.ellipse(W/2,iy+ih*.92,72,64,0,Math.PI,0);x.fill();
       x.fillStyle=tc(G.c);x.font='700 26px "Noto Sans KR",sans-serif';x.textAlign='center';x.fillText(G.god,W/2,iy+34)}

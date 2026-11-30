@@ -132,7 +132,8 @@ details{font-size:13px;line-height:1.65}summary{cursor:pointer;font-weight:700;c
 <div class="modal" id="modal"><div class="box">
   <h3>새 게임</h3>
   <label class="tg" style="font-size:15px">참가 인원 <select id="np"></select></label>
-  <p class="hint">크로노스의 체력은 인원에 맞춰 정해집니다. 비어 있는 거처는 아무도 쓰지 않습니다.</p>
+  <label class="tg" style="font-size:15px;margin-top:10px">난이도 <select id="dif"><option value="easy">하 — 2~3명 협력</option><option value="normal" selected>중 — 3~4명 협력</option><option value="hard">상 — 6~8명 협력</option></select></label>
+  <p class="hint">크로노스의 체력과 반격 세기는 인원과 난이도에 맞춰 정해집니다. 난이도가 낮을수록 적은 인원의 협력으로 크로노스를 쓰러뜨릴 수 있습니다. 비어 있는 거처는 아무도 쓰지 않습니다.</p>
   <div class="tools" style="justify-content:flex-end;margin-top:10px"><button id="mcancel">취소</button><button id="mstart" class="pri">시작</button></div>
 </div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -156,9 +157,16 @@ const GODS=[
 {n:'채메테르',k:'chaehana',m:'채하나',god:'데메테르',s:'채하',c:'#6fae3a',b:{hp:1,wis:1}}];
 const NG=GODS.length;
 const N=g=>GODS[g].n;
-const MAXAW=15,MOVE=2,MATK=3,MHP=4,STATCAP=9,BARRIER=8;
-const kdef=()=>3+Math.floor(S.aw/4);
-const katk=()=>3+Math.floor(S.aw/3)+(S.aw>=MAXAW?3:0);
+const MAXAW=15,MOVE=2,MATK=3,MHP=4,STATCAP=9;
+// 난이도: 크로노스 체력(기본+인원당), 결계, 반격·방어 주사위 성장 속도, 최대 각성 보너스
+const DIFF={
+  easy:  {n:'하',d:'2~3명이 협력하면 쓰러뜨릴 수 있음',hp0:12,hpN:2,bar:6,kb:2,kd:6,kdd:6,maxb:1},
+  normal:{n:'중',d:'3~4명이 협력해야 쓰러뜨릴 수 있음',hp0:20,hpN:3,bar:8,kb:3,kd:5,kdd:5,maxb:2},
+  hard:  {n:'상',d:'6~8명이 협력해야 쓰러뜨릴 수 있음',hp0:30,hpN:5,bar:8,kb:3,kd:3,kdd:4,maxb:3}};
+const DF=()=>DIFF[S&&S.diff]||DIFF.hard;
+const BAR=()=>DF().bar;
+const kdef=()=>3+Math.floor(S.aw/DF().kdd);
+const katk=()=>DF().kb+Math.floor(S.aw/DF().kd)+(S.aw>=MAXAW?DF().maxb:0);
 const need=l=>4+2*l;
 
 // ---------- 맵 생성 (반지름 6 헥스) ----------
@@ -212,14 +220,14 @@ const KEY='ullimposs-clash-v1';
 let S=null,H=[];
 const ui={active:null,secret:false,view:'3d'};
 const maxHP=h=>h.st.hp*2;
-function newGame(n){
+function newGame(n,diff='normal'){
   const players=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*NG/n)%NG))].sort((a,b)=>a-b);
   const heroes={};
   players.forEach(g=>{const st={atk:3,hp:3,wis:3,div:3};Object.entries(GODS[g].b).forEach(([k,v])=>st[k]+=v);
     const home=P.find(p=>p.home===g).id;heroes[g]={pos:home,home,st,hp:st.hp*2,xp:0,lvl:1,pend:0,fame:0,bless:0,stun:0}});
-  const kmax=30+5*players.length;
-  S={round:1,aw:0,kHP:kmax,kMax:kmax,players,heroes,minions:[],mid:1,orders:{},cd:{},throne:null,winner:null,
-     log:[{c:'info',h:`새 게임 — ${players.length}명. 크로노스 체력 ${kmax}. 크로노스의 결계는 공격하는 신들의 레벨 합이 ${BARRIER} 이상이어야 뚫립니다. 크로노스를 쓰러뜨린 뒤 올림포스를 2라운드 연속 혼자 지키면 승리합니다.`}]};
+  const D=DIFF[diff]||DIFF.normal,kmax=D.hp0+D.hpN*players.length;
+  S={diff:DIFF[diff]?diff:'normal',round:1,aw:0,kHP:kmax,kMax:kmax,players,heroes,minions:[],mid:1,orders:{},cd:{},throne:null,winner:null,
+     log:[{c:'info',h:`새 게임 — ${players.length}명, 난이도 ${D.n}. 크로노스 체력 ${kmax}. 크로노스의 결계는 공격하는 신들의 레벨 합이 ${BAR()} 이상이어야 뚫립니다. 크로노스를 쓰러뜨린 뒤 올림포스를 2라운드 연속 혼자 지키면 승리합니다.`}]};
   H=[];ui.active=players[0];
 }
 const walk=n=>P[n].t!=='mount'&&(P[n].t!=='olympus'||S.kHP<=0);
@@ -300,9 +308,9 @@ function resolveRound(){
   const sieg=live.filter(g=>canAct(g)&&S.kHP>0&&S.orders[g]&&S.orders[g].act==='siege'&&P[HE[g].pos].ring===1);
   if(sieg.length){let sw=0,lt=0;const rolls={};const parts=[],ev={k:'siege',parts:[],cnt:[]};
     sieg.forEach(g=>{const A=pool(g),d=roll(A.n),c=cnt(d);rolls[g]=c;sw+=c.sw;lt+=c.lt;parts.push(`${N(g)}${A.txt} ${dh(d)}`);ev.parts.push({...side(g,A),dice:d})});
-    const lvSum=sieg.reduce((a,g)=>a+HE[g].lvl,0),kd=roll(kdef()),kc=cnt(kd),dmg=lvSum>=BARRIER?Math.max(0,sw-kc.sh)+lt:0;S.kHP=Math.max(0,S.kHP-dmg);
-    Object.assign(ev,{kd,dmg,lvSum,blocked:lvSum<BARRIER,kHP:S.kHP,kMax:S.kMax});BT.push(ev);
-    L.push({c:'big',h:`크로노스 공격! ${parts.join(' / ')} · 크로노스 방어 ${dh(kd)} → ${lvSum>=BARRIER?`피해 ${dmg}`:`결계에 막힘 (레벨 합 ${lvSum}/${BARRIER})`} (남은 체력 ${S.kHP})`});
+    const lvSum=sieg.reduce((a,g)=>a+HE[g].lvl,0),kd=roll(kdef()),kc=cnt(kd),dmg=lvSum>=BAR()?Math.max(0,sw-kc.sh)+lt:0;S.kHP=Math.max(0,S.kHP-dmg);
+    Object.assign(ev,{kd,dmg,lvSum,blocked:lvSum<BAR(),kHP:S.kHP,kMax:S.kMax});BT.push(ev);
+    L.push({c:'big',h:`크로노스 공격! ${parts.join(' / ')} · 크로노스 방어 ${dh(kd)} → ${lvSum>=BAR()?`피해 ${dmg}`:`결계에 막힘 (레벨 합 ${lvSum}/${BAR()})`} (남은 체력 ${S.kHP})`});
     sieg.forEach(g=>{const ka=roll(katk()),c=cnt(ka),d=Math.max(0,c.sw-rolls[g].sh)+c.lt;add(dmgH,g,d);HE[g].xp+=2;ev.cnt.push({...side(g),dice:ka,dmg:d});
       L.push({c:'fail',h:`크로노스의 반격 → ${N(g)} ${dh(ka)} -${d}`})});
     if(S.kHP===0){ev.killed=true;sieg.forEach(g=>{HE[g].fame+=5;HE[g].xp+=3});
@@ -432,7 +440,7 @@ function renderMap(){
 }
 function renderPanel(){
   document.getElementById('phase').textContent=S.winner!=null?'게임 종료':`${S.round}라운드 · 명령`;
-  document.getElementById('meters').innerHTML=S.kHP>0?`각성 <span class="bar"><i style="width:${S.aw/MAXAW*100}%"></i></span>${S.aw}/${MAXAW} · 크로노스 ${S.kHP}/${S.kMax}`:'크로노스 쓰러짐 · 왕좌 쟁탈';
+  document.getElementById('meters').innerHTML=`난이도 ${DF().n} · `+(S.kHP>0?`각성 <span class="bar"><i style="width:${S.aw/MAXAW*100}%"></i></span>${S.aw}/${MAXAW} · 크로노스 ${S.kHP}/${S.kMax}`:'크로노스 쓰러짐 · 왕좌 쟁탈');
   document.getElementById('resolve').disabled=S.winner!=null;document.getElementById('undo').disabled=!H.length;
   const g=ui.active,HE=S.heroes;let h='';
   if(S.winner!=null)h+=`<div class="banner">${N(S.winner)} 최종 승리 — ${S.round-1}라운드</div>`;
@@ -449,7 +457,7 @@ function renderPanel(){
       <div class="tools">${Object.keys(ACTN).map(a=>`<button data-act="ac" data-a="${a}" class="${o.act===a?'on':''}"${a==='none'||av[a]?'':' disabled'}>${ACTN[a]}</button>`).join('')}</div>`;
       if(o.act==='attack'||o.act==='support'){const ts=nearTargets(g).filter(t=>o.act==='attack'||typeof t.v==='number');
         h+=`<div style="margin-top:8px"><select id="tsel"><option value="">— 대상 선택 —</option>${ts.map(t=>`<option value="${t.v}"${String(o.target)===String(t.v)?' selected':''}>${esc(t.l)} · 거리 ${t.dist}</option>`).join('')}</select></div>`}
-      h+=`<div class="hint">노란 칸을 눌러 이동할 곳(최대 ${MOVE}칸)을 정합니다. ${{none:'',rest:'휴식: 체력 +2 (거처에서는 완전 회복).',attack:'공격: 이동 후 대상이 인접하거나 같은 칸에 있어야 전투가 벌어집니다. 양쪽 모두 전투 주사위를 굴립니다.',support:'지원: 이동 후 대상과 인접하면 대상의 모든 전투에 내 전투 주사위를 보탭니다.',explore:'탐색: 지혜 주사위에서 검·번개가 2개 이상이면 보상, 아니면 체력 -2.',pray:'기도: 신성만큼 체력 회복, 명성 +1.',seal:'봉인 의식: 신성 주사위에서 검·번개가 2개 이상이면 각성 -1, 명성 +2.',siege:'크로노스 공격: 같은 라운드에 공격한 모든 신의 주사위를 합칩니다. 레벨 합이 ${BARRIER} 이상이어야 결계를 뚫습니다. 크로노스는 공격한 신 모두에게 반격합니다.'}[o.act]}</div>`;
+      h+=`<div class="hint">노란 칸을 눌러 이동할 곳(최대 ${MOVE}칸)을 정합니다. ${{none:'',rest:'휴식: 체력 +2 (거처에서는 완전 회복).',attack:'공격: 이동 후 대상이 인접하거나 같은 칸에 있어야 전투가 벌어집니다. 양쪽 모두 전투 주사위를 굴립니다.',support:'지원: 이동 후 대상과 인접하면 대상의 모든 전투에 내 전투 주사위를 보탭니다.',explore:'탐색: 지혜 주사위에서 검·번개가 2개 이상이면 보상, 아니면 체력 -2.',pray:'기도: 신성만큼 체력 회복, 명성 +1.',seal:'봉인 의식: 신성 주사위에서 검·번개가 2개 이상이면 각성 -1, 명성 +2.',siege:'크로노스 공격: 같은 라운드에 공격한 모든 신의 주사위를 합칩니다. 레벨 합이 ${BAR()} 이상이어야 결계를 뚫습니다. 크로노스는 공격한 신 모두에게 반격합니다.'}[o.act]}</div>`;
     }
     h+='</section>';
   }
@@ -462,7 +470,8 @@ function renderPanel(){
   <li><b>주사위</b>: 면 6개 중 검 3, 방패 1, 번개 1, 빈 면 1. 피해는 (내 검 − 상대 방패) + 번개이고, 번개는 막을 수 없습니다. 숲에서 공격받으면 방패 +1.</li>
   <li><b>성장</b>: 전투·탐색·봉인·처치로 경험을 얻고, 레벨이 오르면 능력치 1개를 +1 합니다. 탐색 보상으로 축복(다음 전투 주사위 +2)도 얻습니다.</li>
   <li><b>크로노스</b>: 매 라운드 각성이 1씩 오르고, 각성이 높을수록 반격이 강해집니다. 3라운드마다 성벽에서 하수인이 나오고 명성 1위에게 번개를 내립니다. 각성이 최대가 되면 매 라운드 분노합니다. 봉인 의식으로 각성을 늦출 수 있습니다.</li>
-  <li><b>협공</b>: 티탄 성벽(올림포스 바로 옆)에서 여러 신이 같은 라운드에 크로노스를 공격하면 주사위를 합칩니다. 단, 크로노스의 <b>결계</b> 때문에 공격한 신들의 레벨 합이 ${BARRIER} 이상이어야 피해가 들어갑니다. 혼자 크게 성장하거나 동료와 힘을 합쳐야 합니다. 지원 명령으로 동료에게 주사위를 더 보탤 수도 있습니다.</li>
+  <li><b>난이도</b>: 새 게임에서 고릅니다. 하는 2~3명, 중은 3~4명, 상은 6~8명 정도가 힘을 합쳐야 크로노스를 쓰러뜨릴 수 있도록 크로노스의 체력·결계·반격이 달라집니다. (레벨 5 전후 영웅 기준)</li>
+  <li><b>협공</b>: 티탄 성벽(올림포스 바로 옆)에서 여러 신이 같은 라운드에 크로노스를 공격하면 주사위를 합칩니다. 단, 크로노스의 <b>결계</b> 때문에 공격한 신들의 레벨 합이 ${BAR()} 이상이어야 피해가 들어갑니다. 혼자 크게 성장하거나 동료와 힘을 합쳐야 합니다. 지원 명령으로 동료에게 주사위를 더 보탤 수도 있습니다.</li>
   <li><b>쓰러지면</b> 거처에서 부활하고 한 라운드를 쉬며 명성 -2. 쓰러뜨린 쪽은 명성 +2.</li>
   <li><b>자동 진행</b>: 모든 신을 간단한 AI가 조종해 라운드와 전투 연출이 저절로 넘어갑니다. 체력이 낮으면 성소로 가서 회복하고, 레벨 3 전에는 시련과 봉인석에서 성장합니다. 그 뒤에는 성벽에 모여 크로노스를 협공하고, 크로노스가 쓰러지면 왕좌로 몰려듭니다. 언제든 멈추고 직접 이어서 할 수 있습니다.</li>
   <li><b>승리</b>: 크로노스가 쓰러지면 올림포스에 들어갈 수 있습니다. 라운드가 끝날 때 올림포스에 혼자 있고, 다음 라운드 끝까지 그대로 버티면 최종 승리합니다. 여러 신이 함께 올림포스에 있으면 왕좌 쟁탈 주사위를 굴려 가장 높은 신만 남고 나머지는 성벽으로 밀려납니다.</li></ul></details></section>`;
@@ -522,7 +531,7 @@ function fxBody(e){
   if(e.k==='siege'){let t=0;
     const rows=e.parts.map(x=>{const r=`<div class="srow">${tok(x,'sm')}<div style="flex:none;min-width:70px"><div class="nm" style="font-size:13px">${esc(x.n)}</div><div class="sub">${x.sup.length?'지원 '+esc(x.sup.join(', ')):''}${x.bl?' 축복':''}</div></div>${dice(x.dice,t)}</div>`;t+=x.dice.length*DSTEP;return r}).join('');
     const kt=t+200,rt=kt+e.kd.length*DSTEP+400;
-    const res=e.blocked?`<div class="dmg z" ${later(rt)}>결계에 막힘 (레벨 합 ${e.lvSum}/${BARRIER})</div>`:`<div class="dmg" ${later(rt)}>−${e.dmg}</div>`;
+    const res=e.blocked?`<div class="dmg z" ${later(rt)}>결계에 막힘 (레벨 합 ${e.lvSum}/${BAR()})</div>`:`<div class="dmg" ${later(rt)}>−${e.dmg}</div>`;
     let ct=rt+500;const cr=e.cnt.map(x=>{const r=`<div class="srow">${tok(x,'sm')}<div class="nm" style="font-size:13px;min-width:70px">${esc(x.n)}</div>${dice(x.dice,ct)}<span class="r" style="color:var(--fail)">−${x.dmg}</span></div>`;ct+=x.dice.length*DSTEP;return r}).join('');
     return `<div class="fxh">크로노스 공격</div>${rows}
       <div class="srow" style="justify-content:center;border:none;margin-top:6px"><div class="tok kr sm">크로</div><div class="nm" style="font-size:13px">크로노스 방어</div>${dice(e.kd,kt)}</div>
@@ -733,7 +742,7 @@ const modal=document.getElementById('modal'),np=document.getElementById('np');
 np.innerHTML=Array.from({length:NG-1},(_,i)=>i+2).map(n=>`<option value="${n}"${n===NG?' selected':''}>${n}명</option>`).join('');
 document.getElementById('newg').onclick=()=>modal.classList.add('show');
 document.getElementById('mcancel').onclick=()=>modal.classList.remove('show');
-document.getElementById('mstart').onclick=()=>{setAuto(false);newGame(+np.value);modal.classList.remove('show');render()};
+document.getElementById('mstart').onclick=()=>{setAuto(false);newGame(+np.value,document.getElementById('dif').value);modal.classList.remove('show');render()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('show')});
 V3.ok=init3D();
 document.getElementById('vtog').onclick=()=>setView(ui.view==='3d'?'2d':'3d');

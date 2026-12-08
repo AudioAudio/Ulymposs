@@ -125,7 +125,7 @@ details{font-size:13px;line-height:1.65}summary{cursor:pointer;font-weight:700;c
 <main>
   <div id="mapWrap"><svg id="map" aria-label="게임 맵"></svg>
     <div id="view3d" aria-label="3D 게임 맵"><div id="tip3d"></div><div class="v3hint">드래그 회전 · 우클릭 드래그 이동 · 휠 확대/축소</div></div>
-    <div class="mapui"><button id="vtog">2D 보기</button><button id="v3home">시점 초기화</button><button id="v3in" aria-label="확대">＋</button><button id="v3out" aria-label="축소">－</button></div></div>
+    <div class="mapui"><button id="vtog">2D 보기</button><button id="ptog">카드 말</button><button id="v3home">시점 초기화</button><button id="v3in" aria-label="확대">＋</button><button id="v3out" aria-label="축소">－</button></div></div>
   <aside id="panel"></aside>
 </main>
 <div class="fx" id="fx" role="dialog" aria-modal="true" aria-label="전투 결과"><div class="fxc" id="fxc"></div></div>
@@ -145,16 +145,16 @@ details{font-size:13px;line-height:1.65}summary{cursor:pointer;font-weight:700;c
 const ST=[['atk','전투'],['hp','체력'],['wis','지혜'],['div','신성']];
 // 울림포스 멤버 (2026.11.29 기준 11명) — 별명의 그리스 신으로 배정
 const GODS=[
-{n:'제울스',k:'ulsanbigwhale',m:'울산큰고래',god:'제우스',s:'제울',c:'#f2c230',b:{atk:1,div:1}},
-{n:'아프로도페',k:'dope',m:'도페',god:'아프로디테',s:'도페',c:'#f06aa8',b:{div:2}},
+{n:'제울스',k:'ulsanbigwhale',jm:'jeuls',m:'울산큰고래',god:'제우스',s:'제울',c:'#f2c230',b:{atk:1,div:1}},
+{n:'아프로도페',k:'dope',jm:'aphrodope',m:'도페',god:'아프로디테',s:'도페',c:'#f06aa8',b:{div:2}},
 {n:'아테라율',k:'layule',m:'라율',god:'아테나',s:'라율',c:'#8fa3b0',b:{atk:1,wis:1}},
-{n:'묵아레스',k:'muka',m:'묵아',god:'아레스',s:'묵아',c:'#d0342c',b:{atk:2}},
-{n:'아르테미스정',k:'missjeong',m:'미스정',god:'아르테미스',s:'미정',c:'#1fa38a',b:{atk:1,hp:1}},
+{n:'묵아레스',k:'muka',jm:'mugares',m:'묵아',god:'아레스',s:'묵아',c:'#d0342c',b:{atk:2}},
+{n:'아르테미스정',k:'missjeong',jm:'artemisjeong',m:'미스정',god:'아르테미스',s:'미정',c:'#1fa38a',b:{atk:1,hp:1}},
 {n:'멘헤라공',k:'seora0',m:'서라0',god:'헤라',s:'서라',c:'#b07cc6',b:{hp:1,div:1}},
-{n:'포세르키돈',k:'sellkey',m:'셀키',god:'포세이돈',s:'셀키',c:'#1e5fd0',b:{hp:2}},
-{n:'엔쥬니소스',k:'enjuu',m:'엔쥬',god:'디오니소스',s:'엔쥬',c:'#6b2c91',b:{hp:1,div:1}},
+{n:'포세르키돈',k:'sellkey',jm:'poserkidon',m:'셀키',god:'포세이돈',s:'셀키',c:'#1e5fd0',b:{hp:2}},
+{n:'엔쥬니소스',k:'enjuu',jm:'enjunisos',m:'엔쥬',god:'디오니소스',s:'엔쥬',c:'#6b2c91',b:{hp:1,div:1}},
 {n:'유폴론',k:'yurie',m:'유리에',god:'아폴론',s:'유리',c:'#f28c28',b:{wis:1,div:1}},
-{n:'써파이스토스',k:'leesseoyeon',m:'이써연',god:'헤파이스토스',s:'써연',c:'#8a5a3c',b:{hp:1,atk:1}},
+{n:'써파이스토스',k:'leesseoyeon',jm:'sseopaistos_v2',m:'이써연',god:'헤파이스토스',s:'써연',c:'#8a5a3c',b:{hp:1,atk:1}},
 {n:'채메테르',k:'chaehana',m:'채하나',god:'데메테르',s:'채하',c:'#6fae3a',b:{hp:1,wis:1}}];
 const NG=GODS.length;
 const N=g=>GODS[g].n;
@@ -219,7 +219,7 @@ function fight(an,dn,defSh){const a=roll(an),d=roll(dn),ac=cnt(a),dc=cnt(d);
 // ---------- 상태 ----------
 const KEY='ullimposs-clash-v1';
 let S=null,H=[];
-const ui={active:null,secret:false,view:'3d'};
+const ui={active:null,secret:false,view:'3d',piece:'model'};
 const maxHP=h=>h.st.hp*2;
 function newGame(n,diff='normal'){
   const players=[...new Set(Array.from({length:n},(_,i)=>Math.round(i*NG/n)%NG))].sort((a,b)=>a-b);
@@ -643,13 +643,31 @@ function init3D(){
   function heroMesh(g){const c=GODS[g].c,grp=new T.Group(),card=new T.Group();grp.add(card);
     add(grp,new T.CylinderGeometry(11,12,3.5,28),mat(0x2b2b2b,{roughness:.6}),0,1.75,0);
     add(grp,new T.TorusGeometry(11.3,.9,8,28),mat(c),0,3.4,0).rotation.x=Math.PI/2;
+    const M=ui.piece!=='card'&&MODELS[GODS[g].jm];
+    if(M){ // 주루마블 3D 피규어: 받침대 위에 세움 (높이 1.9 → 약 36)
+      const mm=new T.MeshBasicMaterial({map:M.tex,color:0xf4f4f4,transparent:true}),me=new T.Mesh(M.geo,mm);
+      me.scale.setScalar(19);me.position.y=3.5;me.castShadow=true;card.add(me);
+      grp.userData.m=[mm];grp.userData.card=card;grp.userData.cm=me;grp.userData.model=true;scene.add(grp);return grp}
     add(card,new T.BoxGeometry(CW+3,3,3.4),mat(0x1d1d1d),0,4.6,0);        // 카드 꽂는 홈
     const ft=new T.CanvasTexture(cardCanvas(g));ft.encoding=T.sRGBEncoding;ft.anisotropy=4;
     const bt=new T.CanvasTexture(backCanvas(g));bt.encoding=T.sRGBEncoding;
     const edge=mat(c),front=new T.MeshStandardMaterial({map:ft,roughness:.55,transparent:true}),back=new T.MeshStandardMaterial({map:bt,roughness:.6,transparent:true});
     const cm=add(card,new T.BoxGeometry(CW,CH,.8),[edge,edge,edge,edge,front,back],0,3.6+CH/2,0);
     grp.userData.m=[front,back,edge];grp.userData.card=card;grp.userData.ft=ft;grp.userData.cm=cm;scene.add(grp);return grp}
-  V3.refreshCard=g=>{const h=heroes[g];if(!h)return;drawCard(h.userData.ft.image,g);h.userData.ft.needsUpdate=true};
+  V3.refreshCard=g=>{const h=heroes[g];if(!h||!h.userData.ft)return;drawCard(h.userData.ft.image,g);h.userData.ft.needsUpdate=true};
+  // 주루마블 캐릭터 3D 모델 (assets/models/juru-models.js, 약 2MB) — 3D 보기에서만 늦게 불러옴
+  const MODELS={};
+  function b64(s,A){const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new A(u.buffer)}
+  function buildModels(){const src=window.JURU_MODELS||{};Object.entries(src).forEach(([id,m])=>{try{
+    const q=b64(m.pos,Int16Array),n=b64(m.nor,Int8Array),u=b64(m.uv,Uint16Array),ix=b64(m.idx,Uint16Array);
+    const P3=new Float32Array(q.length),N3=new Float32Array(n.length),U2=new Float32Array(u.length);
+    for(let i=0;i<q.length;i++)P3[i]=q[i]/32767*2;for(let i=0;i<n.length;i++)N3[i]=n[i]/127;for(let i=0;i<u.length;i++)U2[i]=u[i]/65535;
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(P3,3));geo.setAttribute('normal',new T.BufferAttribute(N3,3));
+    geo.setAttribute('uv',new T.BufferAttribute(U2,2));geo.setIndex(new T.BufferAttribute(ix,1));
+    const tex=new T.TextureLoader().load(m.tex);tex.flipY=false;tex.encoding=T.sRGBEncoding;tex.anisotropy=4;MODELS[id]={geo,tex}}catch(e){console.warn('모델 변환 실패',id,e)}});
+    V3.refreshPieces()}
+  V3.refreshPieces=()=>{Object.keys(heroes).forEach(g=>{scene.remove(heroes[g]);delete heroes[g]});if(S)update()};
+  {const sc=document.createElement('script');sc.src='assets/models/juru-models.js';sc.onload=buildModels;sc.onerror=()=>console.warn('주루마블 모델을 불러오지 못해 카드 말을 사용합니다');document.head.appendChild(sc)}
   function minionMesh(){const grp=new T.Group(),m=mat(0x7a1f1f,{roughness:.5});add(grp,new T.ConeGeometry(6.5,16,6),m,0,8,0);add(grp,new T.OctahedronGeometry(3.5),mat(0x2a0a0a),0,18,0);scene.add(grp);return grp}
   function clear(gr){while(gr.children.length){const o=gr.children.pop();o.geometry&&o.geometry.dispose();o.material&&o.material.dispose()}}
   function goTo(o,tgt){const u=o.userData;if(!u.t){o.position.copy(tgt);u.from=tgt.clone();u.t=tgt;u.t0=0;return}
@@ -726,7 +744,7 @@ function init3D(){
   window.__v3={cam,ctl,heroes,scene};return true;
 }
 function setView(v){ui.view=v;const on=v==='3d'&&V3.ok;document.getElementById('view3d').style.display=on?'block':'none';svg.style.display=on?'none':'block';
-  document.getElementById('vtog').textContent=on?'2D 보기':'3D 보기';document.getElementById('v3home').style.display=on?'':'none';['v3in','v3out'].forEach(id=>document.getElementById(id).style.display=on?'':'none');
+  document.getElementById('vtog').textContent=on?'2D 보기':'3D 보기';document.getElementById('v3home').style.display=on?'':'none';['v3in','v3out','ptog'].forEach(id=>document.getElementById(id).style.display=on?'':'none');
   try{localStorage.setItem(KEY+'-view',v)}catch(e){}render()}
 
 // ---------- 이벤트 ----------
@@ -748,6 +766,9 @@ document.getElementById('mstart').onclick=()=>{setAuto(false);newGame(+np.value,
 document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.classList.remove('show')});
 V3.ok=init3D();
 document.getElementById('vtog').onclick=()=>setView(ui.view==='3d'?'2d':'3d');
+try{if(localStorage.getItem(KEY+'-piece')==='card')ui.piece='card'}catch(e){}
+const ptog=document.getElementById('ptog'),ptxt=()=>{ptog.textContent=ui.piece==='card'?'3D 피규어 말':'카드 말'};ptxt();
+ptog.onclick=()=>{ui.piece=ui.piece==='card'?'model':'card';ptxt();try{localStorage.setItem(KEY+'-piece',ui.piece)}catch(e){}V3.refreshPieces&&V3.refreshPieces()};
 document.getElementById('v3home').onclick=()=>V3.home&&V3.home();
 document.getElementById('v3in').onclick=()=>V3.zoom&&V3.zoom(.75);
 document.getElementById('v3out').onclick=()=>V3.zoom&&V3.zoom(1/.75);
